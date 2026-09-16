@@ -80,6 +80,8 @@ private:
     UDPConfig              config_;
     socket_t               socket_;
     struct sockaddr_in     dest_addr_;
+    struct sockaddr_in     loopback_addr_;
+    bool                   mirror_loopback_{false};
     std::atomic<uint32_t>  sequence_number_;
     bool                   initialized_;
 

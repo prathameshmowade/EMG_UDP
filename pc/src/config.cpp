@@ -126,10 +126,10 @@ bool Config::load(const std::string& filepath, SystemConfig& config) {
 
     auto kv = parseSimpleJSON(content);
 
-    // EMG
     if (kv.count("emg.source"))          config.emg_source     = kv["emg.source"];
     if (kv.count("emg.serial_port"))     config.serial_port    = kv["emg.serial_port"];
     if (kv.count("emg.serial_baud_rate"))config.serial_baud    = toInt(kv["emg.serial_baud_rate"], 115200);
+    if (kv.count("emg.sensor_udp_port")) config.sensor_udp_port= static_cast<uint16_t>(toInt(kv["emg.sensor_udp_port"], 9999));
     if (kv.count("emg.sample_rate_hz"))  config.sample_rate_hz = toDouble(kv["emg.sample_rate_hz"], 1000);
 
     // Processing
@@ -138,6 +138,9 @@ bool Config::load(const std::string& filepath, SystemConfig& config) {
     if (kv.count("processing.filter_low_hz"))  config.processing.filter_low_hz  = toDouble(kv["processing.filter_low_hz"], 20.0);
     if (kv.count("processing.filter_high_hz")) config.processing.filter_high_hz = toDouble(kv["processing.filter_high_hz"], 450.0);
     if (kv.count("processing.normalize"))      config.processing.normalize = toBool(kv["processing.normalize"], true);
+    if (kv.count("processing.enable_notch"))   config.processing.enable_notch = toBool(kv["processing.enable_notch"], true);
+    if (kv.count("processing.notch_hz"))       config.processing.notch_hz = toDouble(kv["processing.notch_hz"], 50.0);
+    if (kv.count("processing.notch_q"))        config.processing.notch_q = toDouble(kv["processing.notch_q"], 30.0);
     config.processing.sample_rate_hz = config.sample_rate_hz;
 
     // Features
@@ -153,11 +156,13 @@ bool Config::load(const std::string& filepath, SystemConfig& config) {
     if (kv.count("ml.model_path"))           config.ml_model_path  = kv["ml.model_path"];
     if (kv.count("ml.confidence_threshold")) config.confidence_threshold = toDouble(kv["ml.confidence_threshold"], 0.6);
 
-    // Decisions mapping
+    // Decisions mapping & debouncing
     if (kv.count("decisions.mapping.1")) config.decision_mapping[1] = stringToCommand(kv["decisions.mapping.1"]);
     if (kv.count("decisions.mapping.2")) config.decision_mapping[2] = stringToCommand(kv["decisions.mapping.2"]);
     if (kv.count("decisions.mapping.3")) config.decision_mapping[3] = stringToCommand(kv["decisions.mapping.3"]);
     if (kv.count("decisions.mapping.4")) config.decision_mapping[4] = stringToCommand(kv["decisions.mapping.4"]);
+    if (kv.count("decisions.debounce_window_size")) config.debounce_window_size = static_cast<size_t>(toInt(kv["decisions.debounce_window_size"], 5));
+    if (kv.count("decisions.debounce_min_votes"))   config.debounce_min_votes   = static_cast<size_t>(toInt(kv["decisions.debounce_min_votes"], 3));
 
     // UDP
     if (kv.count("udp.esp32_ip"))   config.udp.esp32_ip   = kv["udp.esp32_ip"];

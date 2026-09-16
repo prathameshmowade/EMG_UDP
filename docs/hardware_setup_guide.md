@@ -35,7 +35,28 @@ Connect your standard PWM servo (SG90, MG996R, etc.) to the ESP32:
 | **Ground** (Brown / Black) | **GND** | Must share common ground with ESP32 |
 
 > [!TIP]
-> If using a heavy-duty servo (e.g. MG996R metal gear), power the servo from an external 5V 2A power adapter, and connect the adapter's GND to the ESP32 GND.
+> - **TowerPro SG90**: Power directly from the ESP32 **VIN** pin (5V from USB). Place a $100\,\mu\text{F} - 470\,\mu\text{F}$ capacitor across VIN and GND to buffer motor current spikes and prevent ESP32 brownout reboots.
+
+#### Part B.2: Light Indicator (Normal LED or Relay Module)
+
+##### Option 1: Standard Normal LED (3mm or 5mm)
+| LED Terminal | Connects to ESP32 | Details |
+|---|---|---|
+| **Long Leg (Anode, +)** | **GPIO 19** through a **$220\,\Omega$ – $330\,\Omega$ Resistor** | Positive signal (Active: HIGH) |
+| **Short Leg (Cathode, -)** | **GND** | Direct ground return |
+
+> [!WARNING]
+> **Resistor Required**: Always connect a **$220\,\Omega$, $330\,\Omega$, or $470\,\Omega$ resistor** in series with the normal LED. Connecting directly without a resistor can burn out the LED and damage the ESP32 pin!
+
+##### Option 2: Relay Module (for 12V/220V Lamps)
+| Relay Wire | ESP32 Pin | Details |
+|---|---|---|
+| **Signal (IN / Trigger)** | **GPIO 19** | Digital output trigger |
+| **Power VCC** | **3.3V or 5V** | Relay power supply |
+| **Ground (GND)** | **GND** | Shared common ground |
+
+> [!TIP]
+> **Smart Latching Toggle**: Each clench pulse (`GRASP`) toggles the LED/Light state (`ON <-> OFF`). Relaxing your arm leaves the LED latched without requiring continuous muscle strain!
 
 ---
 

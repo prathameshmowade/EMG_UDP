@@ -38,6 +38,7 @@ set(LIB_SOURCES
     src/config.cpp
     src/pipeline.cpp
     src/serial_emg_reader.cpp
+    src/udp_emg_reader.cpp
 )
 
 # Main library

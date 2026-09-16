@@ -1,5 +1,5 @@
 {
-    "cmake.sourceDirectory": "D:/EMG/pc",
+    "cmake.sourceDirectory": "D:/EMG F/pc",
     "clangd.arguments": [
         "--compile-commands-dir=pc/build",
         "--query-driver=C:/msys64/ucrt64/bin/g++.exe,C:/msys64/ucrt64/bin/*",

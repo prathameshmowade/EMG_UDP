@@ -16,6 +16,7 @@
 #include <chrono>
 #include <array>
 #include <cstdint>
+#include <deque>
 
 namespace emg {
 
@@ -40,6 +41,14 @@ public:
     /// Set the confidence threshold.
     void setConfidenceThreshold(double threshold);
 
+    /// Configure sliding-window majority voting debouncer.
+    /// @param window_size Number of recent frames to track (e.g. 5)
+    /// @param min_votes Minimum matching votes required to switch command (e.g. 3)
+    void setDebounce(size_t window_size, size_t min_votes);
+
+    /// Reset temporal history.
+    void resetHistory() const;
+
     /// Produce a decision from an ML prediction.
     /// @param prediction ML output (class_id + confidence).
     /// @return Decision with command, class_id, confidence, and timestamp.
@@ -54,6 +63,11 @@ public:
 private:
     double                 confidence_threshold_;
     std::map<int, Command> class_to_command_;
+
+    size_t debounce_window_size_ = 1;
+    size_t debounce_min_votes_   = 1;
+    mutable std::deque<Command> command_history_;
+    mutable Command last_stable_command_ = Command::NONE;
 
     /// Get current time in milliseconds.
     static uint32_t currentTimestampMs();

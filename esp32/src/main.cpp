@@ -35,6 +35,10 @@
 #define SERVO_PIN 18
 #endif
 
+#ifndef RELAY_PIN
+#define RELAY_PIN 19
+#endif
+
 #ifndef USE_MOCK_ACTUATOR
 #define USE_MOCK_ACTUATOR 0
 #endif
@@ -49,7 +53,7 @@ static SafetyWatchdog g_watchdog(WATCHDOG_TIMEOUT_MS);
 #if USE_MOCK_ACTUATOR
 static MockActuator  g_actuator_impl;
 #else
-static ServoActuator g_actuator_impl(SERVO_PIN);
+static ServoActuator g_actuator_impl(SERVO_PIN, 90, 0, 180, 0, RELAY_PIN);
 #endif
 static ActuatorController* g_actuator = &g_actuator_impl;
 

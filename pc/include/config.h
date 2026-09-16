@@ -18,9 +18,10 @@ namespace emg {
 /// Top-level system configuration.
 struct SystemConfig {
     // EMG source
-    std::string emg_source     = "fake";     // "fake" or "serial"
+    std::string emg_source     = "fake";     // "fake", "serial", or "udp"
     std::string serial_port    = "COM3";
     int         serial_baud    = 115200;
+    uint16_t    sensor_udp_port= 9999;       // Port to receive wireless EMG UDP stream
     double      sample_rate_hz = 1000.0;
     size_t      batch_size     = 32;
 
@@ -35,13 +36,15 @@ struct SystemConfig {
     std::string ml_model_path  = "";
     double      confidence_threshold = 0.6;
 
-    // Decision mapping
+    // Decision mapping & debouncing
     std::map<int, Command> decision_mapping = {
         {1, Command::RELAX},
         {2, Command::GRASP},
         {3, Command::OPEN},
         {4, Command::CLOSE}
     };
+    size_t debounce_window_size = 5;
+    size_t debounce_min_votes   = 3;
 
     // UDP
     UDPConfig udp;

@@ -10,6 +10,7 @@ static constexpr double PI = 3.14159265358979323846;
 SignalProcessor::SignalProcessor(const ProcessingConfig& config)
     : config_(config) {
     computeFilterCoefficients();
+    computeNotchCoefficients();
 }
 
 void SignalProcessor::computeFilterCoefficients() {
@@ -53,6 +54,39 @@ void SignalProcessor::computeFilterCoefficients() {
     filter_valid_ = true;
 }
 
+void SignalProcessor::computeNotchCoefficients() {
+    const double fs = config_.sample_rate_hz;
+    const double fn = config_.notch_hz;
+    const double Q  = (config_.notch_q > 0.1) ? config_.notch_q : 30.0;
+
+    if (!config_.enable_notch || fs <= 0.0 || fn <= 0.0 || fn >= fs / 2.0) {
+        notch_valid_ = false;
+        return;
+    }
+
+    // Standard Biquad Notch Filter:
+    // w0 = 2 * PI * fn / fs
+    // alpha = sin(w0) / (2 * Q)
+    const double w0 = 2.0 * PI * fn / fs;
+    const double cos_w0 = std::cos(w0);
+    const double sin_w0 = std::sin(w0);
+    const double alpha  = sin_w0 / (2.0 * Q);
+
+    const double b0 = 1.0;
+    const double b1 = -2.0 * cos_w0;
+    const double b2 = 1.0;
+    const double a0 = 1.0 + alpha;
+    const double a1 = -2.0 * cos_w0;
+    const double a2 = 1.0 - alpha;
+
+    notch_b0_ = b0 / a0;
+    notch_b1_ = b1 / a0;
+    notch_b2_ = b2 / a0;
+    notch_a1_ = a1 / a0;
+    notch_a2_ = a2 / a0;
+    notch_valid_ = true;
+}
+
 std::vector<double> SignalProcessor::process(const std::vector<double>& raw_samples) const {
     const size_t n = raw_samples.size();
     if (n == 0) return {};
@@ -69,7 +103,7 @@ std::vector<double> SignalProcessor::process(const std::vector<double>& raw_samp
     double max_abs = 0.0;
 
     if (filter_valid_) {
-        // Pass 2: Direct Form II Transposed IIR filter with inline DC subtraction & peak tracking
+        // Pass 2: Direct Form II Transposed IIR bandpass filter with inline DC subtraction
         double z1 = 0.0, z2 = 0.0;
         for (size_t i = 0; i < n; ++i) {
             const double x = raw_samples[i] - mean;
@@ -90,7 +124,22 @@ std::vector<double> SignalProcessor::process(const std::vector<double>& raw_samp
         }
     }
 
-    // Pass 3 (optional): In-place peak normalization
+    // Pass 3 (optional): Cascade 50Hz/60Hz Notch Filter
+    if (notch_valid_) {
+        double nz1 = 0.0, nz2 = 0.0;
+        max_abs = 0.0;
+        for (size_t i = 0; i < n; ++i) {
+            const double x = output[i];
+            const double y = notch_b0_ * x + nz1;
+            nz1 = notch_b1_ * x - notch_a1_ * y + nz2;
+            nz2 = notch_b2_ * x - notch_a2_ * y;
+            output[i] = y;
+            const double abs_y = std::abs(y);
+            if (abs_y > max_abs) max_abs = abs_y;
+        }
+    }
+
+    // Pass 4 (optional): In-place peak normalization
     if (config_.normalize) {
         if (max_abs < 1e-10) {
             std::fill(output.begin(), output.end(), 0.0);
@@ -103,6 +152,79 @@ std::vector<double> SignalProcessor::process(const std::vector<double>& raw_samp
     }
 
     return output;
+}
+
+std::vector<double> SignalProcessor::notchFilter(const std::vector<double>& samples) const {
+    const size_t n = samples.size();
+    if (n == 0 || !notch_valid_) return samples;
+
+    std::vector<double> output(n);
+    double nz1 = 0.0, nz2 = 0.0;
+
+    for (size_t i = 0; i < n; ++i) {
+        const double x = samples[i];
+        const double y = notch_b0_ * x + nz1;
+        nz1 = notch_b1_ * x - notch_a1_ * y + nz2;
+        nz2 = notch_b2_ * x - notch_a2_ * y;
+        output[i] = y;
+    }
+    return output;
+}
+
+SpectralFatigue SignalProcessor::computeSpectralFatigue(const std::vector<double>& samples) const {
+    SpectralFatigue fatigue;
+    const size_t n = samples.size();
+    if (n < 8) return fatigue;
+
+    const double fs = config_.sample_rate_hz;
+    const size_t half_n = n / 2;
+    std::vector<double> power(half_n, 0.0);
+    double total_power = 0.0;
+    double weighted_freq_sum = 0.0;
+
+    // Periodogram / DFT power calculation
+    for (size_t k = 1; k < half_n; ++k) {
+        double real = 0.0;
+        double imag = 0.0;
+        const double omega = 2.0 * PI * static_cast<double>(k) / static_cast<double>(n);
+
+        for (size_t t = 0; t < n; ++t) {
+            const double angle = omega * static_cast<double>(t);
+            real += samples[t] * std::cos(angle);
+            imag -= samples[t] * std::sin(angle);
+        }
+
+        const double p = (real * real + imag * imag) / static_cast<double>(n);
+        power[k] = p;
+        total_power += p;
+
+        const double freq = static_cast<double>(k) * fs / static_cast<double>(n);
+        weighted_freq_sum += freq * p;
+    }
+
+    fatigue.total_power = total_power;
+
+    if (total_power > 1e-12) {
+        fatigue.mean_frequency_hz = weighted_freq_sum / total_power;
+
+        // Find median frequency (cumulative power reaches 50%)
+        const double half_power = total_power * 0.5;
+        double cumulative = 0.0;
+        fatigue.median_frequency_hz = static_cast<double>(half_n) * fs / static_cast<double>(n);
+
+        for (size_t k = 1; k < half_n; ++k) {
+            cumulative += power[k];
+            if (cumulative >= half_power) {
+                fatigue.median_frequency_hz = static_cast<double>(k) * fs / static_cast<double>(n);
+                break;
+            }
+        }
+
+        // Physiological threshold: sustained contractions with MDF < 65 Hz indicate fatigue
+        fatigue.fatigue_detected = (fatigue.median_frequency_hz < 65.0 && total_power > 0.05);
+    }
+
+    return fatigue;
 }
 
 std::vector<std::vector<double>> SignalProcessor::processMultiChannel(

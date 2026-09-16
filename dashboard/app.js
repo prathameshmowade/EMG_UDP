@@ -129,6 +129,8 @@
     let ws = null;
     let audioEnabled = false;
     let audioCtx = null;
+    let sonificationOsc = null;
+    let sonificationGain = null;
     let lastCmd = 1;
     let peakV = 0.0;
     const sessionStartTime = Date.now();
@@ -147,24 +149,73 @@
     window.addEventListener('resize', resizeCanvas);
     resizeCanvas();
 
-    // Web Audio synthesizer for gesture transition clicks
-    function playBeep(freq = 440, duration = 0.04) {
+    // Web Audio synthesizer for gesture transition cues & muscle biofeedback
+    function ensureAudioContext() {
+        if (!audioCtx) {
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioContextClass) audioCtx = new AudioContextClass();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+        return audioCtx;
+    }
+
+    function playBeep(freq = 440, duration = 0.05, type = 'sine') {
         if (!audioEnabled) return;
         try {
-            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            const osc = audioCtx.createOscillator();
-            const gain = audioCtx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-            gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            const actx = ensureAudioContext();
+            if (!actx) return;
+            const osc = actx.createOscillator();
+            const gain = actx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, actx.currentTime);
+            gain.gain.setValueAtTime(0.07, actx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + duration);
             osc.connect(gain);
-            gain.connect(audioCtx.destination);
+            gain.connect(actx.destination);
             osc.start();
-            osc.stop(audioCtx.currentTime + duration);
+            osc.stop(actx.currentTime + duration);
         } catch (e) {
             // AudioContext policy
         }
+    }
+
+    function updateAudioSonification(rms) {
+        if (!audioEnabled) {
+            if (sonificationOsc) {
+                try {
+                    sonificationGain.gain.setValueAtTime(0, audioCtx.currentTime);
+                    sonificationOsc.stop();
+                    sonificationOsc.disconnect();
+                } catch(e) {}
+                sonificationOsc = null;
+            }
+            return;
+        }
+
+        try {
+            const actx = ensureAudioContext();
+            if (!actx) return;
+
+            if (!sonificationOsc) {
+                sonificationOsc = actx.createOscillator();
+                sonificationGain = actx.createGain();
+                sonificationOsc.type = 'triangle';
+                sonificationGain.gain.setValueAtTime(0.0001, actx.currentTime);
+                sonificationOsc.connect(sonificationGain);
+                sonificationGain.connect(actx.destination);
+                sonificationOsc.start();
+            }
+
+            // Real-time acoustic biofeedback pitch modulation tied to muscle contraction RMS
+            const clampedRms = Math.min(1.0, Math.max(0.0, rms));
+            const targetFreq = 140 + clampedRms * 520; // 140 Hz to 660 Hz
+            const targetVol = clampedRms > 0.08 ? Math.min(0.04, clampedRms * 0.05) : 0.0001;
+
+            sonificationOsc.frequency.setTargetAtTime(targetFreq, actx.currentTime, 0.04);
+            sonificationGain.gain.setTargetAtTime(targetVol, actx.currentTime, 0.04);
+        } catch (e) {}
     }
 
     // Session Clock Timer
@@ -376,9 +427,13 @@
         const cmdId = frame.command_id || 0;
         const gConf = GESTURE_CONFIG[cmdId] || GESTURE_CONFIG[0];
         if (cmdId !== lastCmd) {
-            playBeep(cmdId === 0 ? 300 : 580, 0.05);
+            const cueFreqs = { 0: 260, 1: 380, 2: 680, 3: 880, 4: 760 };
+            playBeep(cueFreqs[cmdId] || 520, 0.05);
             lastCmd = cmdId;
         }
+
+        // Real-time acoustic biofeedback sonification
+        updateAudioSonification(feat.rms || 0);
 
         gestureName.textContent = gConf.name;
         gestureIcon.textContent = gConf.icon;
@@ -733,7 +788,12 @@
     btnToggleAudio.addEventListener('click', () => {
         audioEnabled = !audioEnabled;
         audioIcon.textContent = audioEnabled ? '🔊' : '🔇';
-        if (audioEnabled) playBeep(520, 0.08);
+        if (audioEnabled) {
+            ensureAudioContext();
+            playBeep(520, 0.08);
+        } else {
+            updateAudioSonification(0);
+        }
     });
 
     // Global Keyboard Shortcuts

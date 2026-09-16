@@ -14,7 +14,7 @@ import struct
 
 WIFI_SSID = "YOUR_WIFI_SSID"
 WIFI_PASSWORD = "YOUR_WIFI_PASSWORD"
-PC_IP = "192.168.1.50"  # Your PC's local IP address
+PC_IP = "172.20.10.10"  # Laptop IP on hotspot (172.20.10.10)
 UDP_PORT = 9999
 
 emg_adc = machine.ADC(26)

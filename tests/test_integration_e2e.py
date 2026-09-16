@@ -10,6 +10,7 @@ import subprocess
 import time
 import sys
 import os
+import json
 
 def crc16(data: bytes) -> int:
     crc = 0xFFFF
@@ -34,24 +35,30 @@ def main():
     sock.settimeout(0.5)
 
     # 2. Prepare test config.json
-    test_config_path = "d:/EMG/pc/build/test_e2e_config.json"
-    with open("d:/EMG/pc/config.json", "r") as f:
-        config_content = f.read()
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    test_config_path = os.path.join(repo_root, "pc", "build", "test_e2e_config.json")
+    base_config_path = os.path.join(repo_root, "pc", "config.json")
+    # Load base config, set source to fake and target to localhost
+    with open(base_config_path, "r") as f:
+        config_data = json.load(f)
 
-    # Point to localhost:8889
-    config_content = config_content.replace('"esp32_ip": "192.168.1.100"', '"esp32_ip": "127.0.0.1"')
-    config_content = config_content.replace('"esp32_port": 8888', f'"esp32_port": {test_port}')
+    config_data.setdefault("emg", {})["source"] = "fake"
+    config_data.setdefault("udp", {})["esp32_ip"] = "127.0.0.1"
+    config_data.setdefault("udp", {})["esp32_port"] = test_port
 
     with open(test_config_path, "w") as f:
-        f.write(config_content)
+        json.dump(config_data, f, indent=4)
 
     # 3. Launch emg_control.exe as a subprocess
-    exe_path = "d:/EMG/pc/build/emg_control.exe"
+    exe_candidates = [
+        os.path.join(repo_root, "pc", "build", "Release", "emg_control.exe"),
+        os.path.join(repo_root, "pc", "build", "emg_control.exe")
+    ]
+    exe_path = next((p for p in exe_candidates if os.path.isfile(p)), exe_candidates[0])
     env = os.environ.copy()
-    env["PATH"] = "C:\\msys64\\ucrt64\\bin;" + env.get("PATH", "")
 
     proc = subprocess.Popen([exe_path, test_config_path], env=env)
-    print(f"[TEST] Spawned emg_control PID {proc.pid}")
+    print(f"[TEST] Spawned emg_control ({exe_path}) PID {proc.pid}")
 
     received_packets = []
     start_time = time.time()

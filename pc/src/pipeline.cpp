@@ -1,6 +1,7 @@
 #include "pipeline.h"
 #include "fake_emg_reader.h"
 #include "serial_emg_reader.h"
+#include "udp_emg_reader.h"
 #include "mock_ml_model.h"
 #include "neural_net_model.h"
 #include "logger.h"
@@ -21,6 +22,7 @@ Pipeline::Pipeline(const SystemConfig& config)
     , running_(false) {
 
     decision_engine_.setMapping(config.decision_mapping);
+    decision_engine_.setDebounce(config.debounce_window_size, config.debounce_min_votes);
 }
 
 Pipeline::~Pipeline() {
@@ -34,6 +36,9 @@ bool Pipeline::initialize() {
     if (config_.emg_source == "serial") {
         emg_reader_ = std::make_unique<SerialEMGReader>(
             config_.serial_port, config_.serial_baud, config_.sample_rate_hz);
+    } else if (config_.emg_source == "udp") {
+        emg_reader_ = std::make_unique<UDPEMGReader>(
+            config_.sensor_udp_port, config_.sample_rate_hz);
     } else {
         emg_reader_ = std::make_unique<FakeEMGReader>(
             config_.sample_rate_hz, config_.batch_size, 2000);
@@ -210,6 +215,14 @@ void Pipeline::inferenceThread() {
 
         // Push to decision queue
         decision_queue_.push(decision);
+
+        static Command last_logged_cmd = Command::NONE;
+        if (decision.command != last_logged_cmd) {
+            last_logged_cmd = decision.command;
+            LOG_INFO("Pipeline", "--> Gesture: " + commandToString(decision.command) +
+                                 " (" + std::to_string(static_cast<int>(decision.confidence * 100.0)) + "%)" +
+                                 " -> Servo: " + std::to_string(decision.finger_angles[0]) + " deg");
+        }
 
         LOG_DEBUG("Thread3-Inference",
                   "class=" + std::to_string(decision.class_id) +

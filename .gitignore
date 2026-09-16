@@ -18,6 +18,7 @@ esp32/.pio/
 *.dll
 *.so
 *.dylib
+*.uf2
 
 # Python
 __pycache__/

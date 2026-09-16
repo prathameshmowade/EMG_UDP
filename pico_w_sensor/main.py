@@ -3,10 +3,14 @@
 Raspberry Pi Pico W — MicroPython EMG Sensor Transmitter (USB Serial)
 =============================================================================
 
-Hardware Wiring:
-  - EMG Sensor SIG / OUT -> Pico W GP26 (Pin 31 / ADC0)
-  - EMG Sensor 3V3 / VCC -> Pico W 3V3(OUT) (Pin 36)
-  - EMG Sensor GND       -> Pico W AGND / GND (Pin 33 or Pin 38)
+Hardware Wiring (EMG Sensor V3.0 to Raspberry Pi Pico W):
+  - EMG Sensor SIG / Signal (or A) -> Pico W GP26 (Physical Pin 31 / ADC0)
+  - EMG Sensor VCC (or +)          -> Pico W 3V3(OUT) (Physical Pin 36)
+  - EMG Sensor GND (or -)          -> Pico W GND (Physical Pin 38)
+
+Electrode Placement on Arm:
+  - 2 main electrodes: Along inner forearm muscle belly (flexor), 2-3 cm apart.
+  - 1 reference (ground) electrode: Bony area without muscle (wrist or elbow).
 
 IMPORTANT SAFETY NOTE:
   - Pico W ADC pins accept MAX 3.3V. Ensure your EMG module is powered from 

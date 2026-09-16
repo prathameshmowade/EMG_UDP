@@ -58,11 +58,21 @@ bool UDPSender::initialize() {
         return false;
     }
 
+    // Configure local loopback destination for live dashboard telemetry mirroring
+    std::memset(&loopback_addr_, 0, sizeof(loopback_addr_));
+    loopback_addr_.sin_family = AF_INET;
+    loopback_addr_.sin_port   = htons(config_.esp32_port);
+    inet_pton(AF_INET, "127.0.0.1", &loopback_addr_.sin_addr);
+    mirror_loopback_ = (config_.esp32_ip != "127.0.0.1" && config_.esp32_ip != "localhost");
+
     initialized_ = true;
     sequence_number_.store(0);
 
     std::ostringstream oss;
     oss << "UDP sender initialized → " << config_.esp32_ip << ":" << config_.esp32_port;
+    if (mirror_loopback_) {
+        oss << " (mirrored to 127.0.0.1:" << config_.esp32_port << " for dashboard)";
+    }
     LOG_INFO("UDPSender", oss.str());
 
     return true;
@@ -111,6 +121,15 @@ bool UDPSender::sendPacket(const CommandPacket& packet) {
                       reinterpret_cast<struct sockaddr*>(&dest_addr_),
                       sizeof(dest_addr_));
 
+    if (mirror_loopback_) {
+        sendto(socket_,
+               reinterpret_cast<const char*>(bytes.data()),
+               static_cast<int>(bytes.size()),
+               0,
+               reinterpret_cast<struct sockaddr*>(&loopback_addr_),
+               sizeof(loopback_addr_));
+    }
+
     if (sent < 0) {
         LOG_WARN("UDPSender", "sendto() failed");
         return false;
@@ -129,6 +148,15 @@ bool UDPSender::sendPacketV2(const CommandPacketV2& packet) {
                       0,
                       reinterpret_cast<struct sockaddr*>(&dest_addr_),
                       sizeof(dest_addr_));
+
+    if (mirror_loopback_) {
+        sendto(socket_,
+               reinterpret_cast<const char*>(bytes.data()),
+               static_cast<int>(bytes.size()),
+               0,
+               reinterpret_cast<struct sockaddr*>(&loopback_addr_),
+               sizeof(loopback_addr_));
+    }
 
     if (sent < 0) {
         LOG_WARN("UDPSender", "sendto() v2 failed");

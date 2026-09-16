@@ -42,17 +42,25 @@
 // ==========================================
 // 1. CONFIGURATION (Edit for your setup)
 // ==========================================
-const char* WIFI_SSID     = "YOUR_WIFI_SSID";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+const char* WIFI_SSID     = "Home_2G";
+const char* WIFI_PASSWORD = "admin@54321";
 const uint16_t UDP_PORT   = 8888;
 const uint32_t WATCHDOG_TIMEOUT_MS = 500;
 
-// Servo Pins (5-Finger Bionic Hand)
-const int PIN_THUMB  = 18;  // Master / Gripper
-const int PIN_INDEX  = 19;
-const int PIN_MIDDLE = 21;
-const int PIN_RING   = 22;
-const int PIN_PINKY  = 23;
+// Hardware Pins (Matching User Setup)
+const int PIN_SERVO       = 18;  // Servo Motor Signal (Orange/Yellow)
+const int PIN_RELAY_LIGHT = 19;  // Light / LED Relay Signal
+
+// Active relay level (HIGH for active-HIGH relays, LOW for active-LOW relays)
+#define RELAY_ACTIVE_LEVEL   HIGH
+#define RELAY_INACTIVE_LEVEL LOW
+
+// Optional Bionic Multi-Finger Pins (if expanding to 5 servos)
+const int PIN_THUMB  = PIN_SERVO;  // Primary / Gripper Servo
+const int PIN_INDEX  = 21;         // Reassigned from 19 to 21 to avoid conflict with Relay
+const int PIN_MIDDLE = 22;
+const int PIN_RING   = 23;
+const int PIN_PINKY  = 25;
 
 // Smoothing factor for exponential S-curve interpolation [0.1 = slow glide, 0.4 = fast]
 const float SMOOTHING_FACTOR = 0.28f;
@@ -143,17 +151,44 @@ void setAllTargetAngles(int angle) {
     }
 }
 
+// Relay Operation Mode:
+// 1 = TOGGLE (Pulse flips light ON/OFF - eliminates muscle fatigue)
+// 0 = MOMENTARY (Light stays ON only while actively flexing)
+#define RELAY_MODE_TOGGLE 1
+
+static bool g_relay_state = false;
+static Command g_prev_cmd = Command::NONE;
+static uint32_t g_grip_start_time = 0;
+
 void enterSafeState() {
     if (current_command != Command::NONE) {
-        Serial.println("[SAFETY] WATCHDOG TIMEOUT! Failsafe triggered → 90° NEUTRAL");
+        Serial.println("[SAFETY] WATCHDOG TIMEOUT! Failsafe triggered → 90° NEUTRAL & Light OFF");
         current_command = Command::NONE;
+        g_relay_state = false;
+        g_prev_cmd = Command::NONE;
         setAllTargetAngles(ANGLE_NEUTRAL);
+        digitalWrite(PIN_RELAY_LIGHT, RELAY_INACTIVE_LEVEL);
     }
 }
 
 // Process validated command packet
 void handleCommand(Command cmd, float conf, uint8_t intensity = 0, const uint8_t* custom_angles = nullptr) {
     current_command = cmd;
+    bool cmd_active = (cmd == Command::GRASP || cmd == Command::OPEN || cmd == Command::CLOSE);
+    bool prev_active = (g_prev_cmd == Command::GRASP || g_prev_cmd == Command::OPEN || g_prev_cmd == Command::CLOSE);
+
+#if RELAY_MODE_TOGGLE
+    // Rising edge transition into active gesture toggles relay
+    if (cmd_active && !prev_active) {
+        g_relay_state = !g_relay_state;
+        digitalWrite(PIN_RELAY_LIGHT, g_relay_state ? RELAY_ACTIVE_LEVEL : RELAY_INACTIVE_LEVEL);
+        Serial.printf("[Relay] Toggled Light Relay: %s\n", g_relay_state ? "ON" : "OFF");
+    }
+#else
+    digitalWrite(PIN_RELAY_LIGHT, cmd_active ? RELAY_ACTIVE_LEVEL : RELAY_INACTIVE_LEVEL);
+#endif
+
+    g_prev_cmd = cmd;
 
     if (custom_angles != nullptr) {
         // Direct individual finger control from Protocol v2
@@ -255,7 +290,12 @@ void setup() {
     Serial.println("  Bionic EMG Actuator Controller (ESP32 Firmware) ");
     Serial.println("==================================================");
 
-    // Attach all 5 Finger Servos
+    // 1. Initialize Light / LED Relay (GPIO 19)
+    pinMode(PIN_RELAY_LIGHT, OUTPUT);
+    digitalWrite(PIN_RELAY_LIGHT, RELAY_INACTIVE_LEVEL);
+    Serial.printf("[Relay] Configured Light / LED Relay on GPIO %d (Initial: OFF)\n", PIN_RELAY_LIGHT);
+
+    // 2. Attach Servo Motors (Primary Servo on GPIO 18)
     ESP32PWM::allocateTimer(0);
     ESP32PWM::allocateTimer(1);
     ESP32PWM::allocateTimer(2);
@@ -267,7 +307,8 @@ void setup() {
     servo_ring.setPeriodHertz(50);
     servo_pinky.setPeriodHertz(50);
 
-    servo_thumb.attach(PIN_THUMB, 500, 2400);
+    servo_thumb.attach(PIN_SERVO, 500, 2400);
+    Serial.printf("[Servo] Attached Main Actuator Servo to GPIO %d\n", PIN_SERVO);
     servo_index.attach(PIN_INDEX, 500, 2400);
     servo_middle.attach(PIN_MIDDLE, 500, 2400);
     servo_ring.attach(PIN_RING, 500, 2400);
@@ -351,6 +392,16 @@ void loop() {
     static uint32_t last_servo_update_ms = 0;
     if (millis() - last_servo_update_ms >= 20) {
         last_servo_update_ms = millis();
+
+        // Stall Thermal Protection: If target is full grip (<= 5°) for > 5000 ms, ease back to 15°
+        if (target_angles[0] <= 5.0f) {
+            if (g_grip_start_time == 0) g_grip_start_time = millis();
+            else if (millis() - g_grip_start_time > 5000) {
+                target_angles[0] = 15.0f; // Prevent servo coil burnout on sustained grip
+            }
+        } else {
+            g_grip_start_time = 0;
+        }
 
         for (int i = 0; i < 5; ++i) {
             // Easing equation: current += alpha * (target - current)
