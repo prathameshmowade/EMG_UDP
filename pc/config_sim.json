@@ -1,0 +1,70 @@
+{
+    "emg": {
+        "sample_rate_hz": 1000,
+        "channels": 1,
+        "source": "fake",
+        "serial_port": "COM6",
+        "serial_baud_rate": 115200
+    },
+    "processing": {
+        "window_size": 256,
+        "window_overlap": 128,
+        "filter_low_hz": 20.0,
+        "filter_high_hz": 450.0,
+        "normalize": false,
+        "enable_notch": true,
+        "notch_hz": 50.0,
+        "notch_q": 30.0
+    },
+    "features": {
+        "rms": true,
+        "mav": true,
+        "variance": true,
+        "waveform_length": true,
+        "zero_crossings": true,
+        "slope_sign_changes": true
+    },
+    "ml": {
+        "model_type": "neural_net",
+        "model_path": "models/emg_mlp_weights.json",
+        "confidence_threshold": 0.6,
+        "onnx_sequence_length": 10
+    },
+    "adaptive": {
+        "enabled": true,
+        "confidence_gate": 0.85,
+        "retrain_interval": 200,
+        "replay_buffer_size": 2000,
+        "learning_rate": 0.001,
+        "mix_ratio_historical": 0.3
+    },
+    "decisions": {
+        "mapping": {
+            "1": "RELAX",
+            "2": "GRASP",
+            "3": "OPEN",
+            "4": "CLOSE"
+        },
+        "debounce_window_size": 5,
+        "debounce_min_votes": 3
+    },
+    "udp": {
+        "esp32_ip": "127.0.0.1",
+        "esp32_port": 8888,
+        "send_rate_hz": 20
+    },
+    "queues": {
+        "ring_buffer_capacity": 4096,
+        "feature_queue_capacity": 64,
+        "decision_queue_capacity": 32
+    },
+    "safety": {
+        "watchdog_timeout_ms": 500,
+        "max_stale_command_ms": 1000
+    },
+    "logging": {
+        "level": "INFO",
+        "file": "emg_control.log",
+        "console": true
+    }
+}

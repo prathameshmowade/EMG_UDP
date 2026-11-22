@@ -1,0 +1,50 @@
+{
+  "Random Forest": {
+    "accuracy": 100.0,
+    "macro_f1": 1.0,
+    "inference_us": 27.709537082248264,
+    "train_time_s": 0.8267607688903809,
+    "f1_scores": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "SVM (RBF)": {
+    "accuracy": 100.0,
+    "macro_f1": 1.0,
+    "inference_us": 1482.6589160495334,
+    "train_time_s": 19.83612370491028,
+    "f1_scores": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "XGBoost": {
+    "accuracy": 100.0,
+    "macro_f1": 1.0,
+    "inference_us": 139.39539591471353,
+    "train_time_s": 2.8971152305603027,
+    "f1_scores": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  },
+  "Ensemble": {
+    "accuracy": 100.0,
+    "macro_f1": 1.0,
+    "inference_us": 2008.1930690341526,
+    "train_time_s": 0,
+    "f1_scores": [
+      1.0,
+      1.0,
+      1.0,
+      1.0
+    ]
+  }
+}

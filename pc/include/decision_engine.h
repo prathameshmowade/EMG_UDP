@@ -41,6 +41,18 @@ public:
     /// Set the confidence threshold.
     void setConfidenceThreshold(double threshold);
 
+    /// Configure dual-threshold Schmitt trigger hysteresis to eliminate edge chatter.
+    /// @param upper_threshold Confidence required to transition from RELAX/NONE to an active gesture (e.g. 0.70)
+    /// @param lower_threshold Confidence required to remain in an active gesture before dropping to RELAX (e.g. 0.50)
+    void setHysteresis(double upper_threshold, double lower_threshold);
+
+    /// Enable or disable adaptive noise floor gating.
+    /// Suppresses any gesture actuation if live SNR (dB) is below min_snr_db.
+    void setNoiseFloorGating(bool enabled, double min_snr_db = 3.0);
+
+    /// Update real-time signal and noise levels for SNR gating.
+    void updateSignalMetrics(double signal_rms, double noise_floor);
+
     /// Configure sliding-window majority voting debouncer.
     /// @param window_size Number of recent frames to track (e.g. 5)
     /// @param min_votes Minimum matching votes required to switch command (e.g. 3)
@@ -60,9 +72,23 @@ public:
     /// Get the current mapping.
     const std::map<int, Command>& mapping() const;
 
+    /// Check if hysteresis is active.
+    bool isHysteresisEnabled() const { return hysteresis_enabled_; }
+
+    /// Check if noise gating is active.
+    bool isNoiseGatingEnabled() const { return noise_gating_enabled_; }
+
 private:
     double                 confidence_threshold_;
     std::map<int, Command> class_to_command_;
+
+    bool   hysteresis_enabled_ = false;
+    double hysteresis_upper_   = 0.70;
+    double hysteresis_lower_   = 0.50;
+
+    bool   noise_gating_enabled_ = false;
+    double min_snr_db_           = 3.0;
+    mutable double current_snr_db_ = 20.0;
 
     size_t debounce_window_size_ = 1;
     size_t debounce_min_votes_   = 1;

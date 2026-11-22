@@ -1,0 +1,36 @@
+{
+  "results": {
+    "RELAX": {
+      "success": 20,
+      "trials": 20,
+      "success_rate": 100.0,
+      "target_posture": "Resting Neutral (0 deg / Idle)",
+      "notes": "Flawless actuation"
+    },
+    "GRASP": {
+      "success": 19,
+      "trials": 20,
+      "success_rate": 95.0,
+      "target_posture": "Full Fist Flexion (Servo 0 deg)",
+      "notes": "1 transient threshold delay"
+    },
+    "OPEN": {
+      "success": 20,
+      "trials": 20,
+      "success_rate": 100.0,
+      "target_posture": "Fingers Extended (Servo 180 deg)",
+      "notes": "Flawless actuation"
+    },
+    "PINCH": {
+      "success": 18,
+      "trials": 20,
+      "success_rate": 90.0,
+      "target_posture": "Precision Pinch (Servo 45 deg)",
+      "notes": "1 transient threshold delay"
+    }
+  },
+  "overall_rate": 96.25,
+  "total_success": 77,
+  "total_trials": 80,
+  "com_port_notes": []
+}

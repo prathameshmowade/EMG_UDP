@@ -4,6 +4,9 @@
 #include "udp_emg_reader.h"
 #include "mock_ml_model.h"
 #include "neural_net_model.h"
+#ifdef ENABLE_ONNX
+#include "onnx_model.h"
+#endif
 #include "logger.h"
 
 #include <chrono>
@@ -53,6 +56,10 @@ bool Pipeline::initialize() {
     // Create ML model based on config
     if (config_.ml_model_type == "neural_net" || config_.ml_model_type == "mlp") {
         ml_model_ = std::make_unique<NeuralNetModel>();
+#ifdef ENABLE_ONNX
+    } else if (config_.ml_model_type == "onnx") {
+        ml_model_ = std::make_unique<OnnxModel>(config_.onnx_sequence_length);
+#endif
     } else if (config_.ml_model_type == "mock") {
         ml_model_ = std::make_unique<MockMLModel>();
     } else {

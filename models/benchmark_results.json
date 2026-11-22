@@ -1,0 +1,44 @@
+{
+  "MLP (6-16-12-4)": {
+    "accuracy": 100.0,
+    "macro_f1": 1.0,
+    "inference_us": 40.0,
+    "params": 368,
+    "type": "mlp"
+  },
+  "1D-CNN": {
+    "accuracy": 47.5,
+    "macro_f1": 0.3933,
+    "inference_us": 1858.7,
+    "params": 1204,
+    "type": "cnn"
+  },
+  "LSTM (32h\u00d72L)": {
+    "accuracy": 25.0,
+    "macro_f1": 0.125,
+    "inference_us": 11666.0,
+    "params": 6532,
+    "type": "lstm"
+  },
+  "Random Forest": {
+    "accuracy": 100.0,
+    "macro_f1": 1.0,
+    "inference_us": 34.8,
+    "params": "N/A",
+    "type": "rf"
+  },
+  "SVM (RBF)": {
+    "accuracy": 100.0,
+    "macro_f1": 1.0,
+    "inference_us": 1199.8,
+    "params": "N/A",
+    "type": "svm"
+  },
+  "XGBoost": {
+    "accuracy": 99.38,
+    "macro_f1": 0.9937,
+    "inference_us": 531.2,
+    "params": "N/A",
+    "type": "xgb"
+  }
+}

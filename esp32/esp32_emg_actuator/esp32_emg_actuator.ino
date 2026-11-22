@@ -161,11 +161,13 @@ static Command g_prev_cmd = Command::NONE;
 static uint32_t g_grip_start_time = 0;
 
 void enterSafeState() {
-    if (current_command != Command::NONE) {
+    if (current_command != Command::NONE || has_received_first) {
         Serial.println("[SAFETY] WATCHDOG TIMEOUT! Failsafe triggered → 90° NEUTRAL & Light OFF");
         current_command = Command::NONE;
         g_relay_state = false;
         g_prev_cmd = Command::NONE;
+        has_received_first = false;
+        last_sequence_number = 0;
         setAllTargetAngles(ANGLE_NEUTRAL);
         digitalWrite(PIN_RELAY_LIGHT, RELAY_INACTIVE_LEVEL);
     }
@@ -245,8 +247,13 @@ void processIncomingPacket(const uint8_t* buf, size_t len) {
         }
 
         if (has_received_first && pkt->sequence_number <= last_sequence_number) {
-            stat_out_of_order++;
-            return;
+            // Sender restarted (sequence number reset to a low value or wrapped)
+            if (pkt->sequence_number <= 10 && last_sequence_number > 10) {
+                last_sequence_number = pkt->sequence_number;
+            } else {
+                stat_out_of_order++;
+                return;
+            }
         }
 
         last_sequence_number = pkt->sequence_number;
@@ -266,8 +273,13 @@ void processIncomingPacket(const uint8_t* buf, size_t len) {
         }
 
         if (has_received_first && pkt->sequence_number <= last_sequence_number) {
-            stat_out_of_order++;
-            return;
+            // Sender restarted (sequence number reset to a low value or wrapped)
+            if (pkt->sequence_number <= 10 && last_sequence_number > 10) {
+                last_sequence_number = pkt->sequence_number;
+            } else {
+                stat_out_of_order++;
+                return;
+            }
         }
 
         last_sequence_number = pkt->sequence_number;

@@ -1,0 +1,18 @@
+% --- TABLE FOR PAPER: FULL-CHAIN HARDWARE RELIABILITY ---
+\begin{table}[h]
+\centering
+\caption{Physical Hardware End-to-End Posture Verification (20 Trials per Gesture)}
+\label{tab:hardware_trials}
+\begin{tabular}{lcccc}
+\hline
+\textbf{Gesture} & \textbf{Target Posture} & \textbf{Trials} & \textbf{Successes} & \textbf{Accuracy (\%)} \\
+\hline
+RELAX & Servo 90 deg / Neutral & 20 & 20 & 100.0\% \\
+GRASP & Servo 0 deg (Full close) & 20 & 19 & 95.0\% \\
+OPEN & Servo 180 deg (Full open) & 20 & 20 & 100.0\% \\
+PINCH & Servo 45 deg (Precision grasp) & 20 & 18 & 90.0\% \\
+\hline
+\textbf{Overall} & All 4 Postures & \textbf{80} & \textbf{77} & \textbf{96.2\%} \\
+\hline
+\end{tabular}
+\end{table}

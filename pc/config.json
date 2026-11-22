@@ -11,7 +11,7 @@
         "window_overlap": 128,
         "filter_low_hz": 20.0,
         "filter_high_hz": 450.0,
-        "normalize": true,
+        "normalize": false,
         "enable_notch": true,
         "notch_hz": 50.0,
         "notch_q": 30.0
@@ -27,7 +27,16 @@
     "ml": {
         "model_type": "neural_net",
         "model_path": "models/emg_mlp_weights.json",
-        "confidence_threshold": 0.6
+        "confidence_threshold": 0.6,
+        "onnx_sequence_length": 10
+    },
+    "adaptive": {
+        "enabled": true,
+        "confidence_gate": 0.85,
+        "retrain_interval": 200,
+        "replay_buffer_size": 2000,
+        "learning_rate": 0.001,
+        "mix_ratio_historical": 0.3
     },
     "decisions": {
         "mapping": {

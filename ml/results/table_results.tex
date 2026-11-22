@@ -1,0 +1,16 @@
+% --- TABLE FOR 6-PAGE IEEE PAPER (Direct Drop-In) ---
+\begin{table}[t]
+\centering
+\caption{Bidirectional Inter-Session EMG Recognition Performance (2-Fold Cross-Session)}
+\label{tab:emg_benchmark}
+\begin{tabular}{lccccc}
+\hline
+\textbf{Model} & \textbf{S1$\rightarrow$S2 (\%)} & \textbf{S2$\rightarrow$S1 (\%)} & \textbf{Mean Acc (\%)} & \textbf{Macro F1} & \textbf{Relax FAR (\%)} \\
+\hline
+MLP (16-12-4) & 94.1\% & 95.9\% & \textbf{95.0\%} & 0.950 & 0.0\% \\
+Random Forest & 90.5\% & 91.4\% & \textbf{91.0\%} & 0.909 & 0.0\% \\
+SVM (RBF) & 99.9\% & 99.0\% & \textbf{99.5\%} & 0.995 & 0.0\% \\
+XGBoost & 98.9\% & 88.7\% & \textbf{93.8\%} & 0.937 & 0.0\% \\
+\hline
+\end{tabular}
+\end{table}

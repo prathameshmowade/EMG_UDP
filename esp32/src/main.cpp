@@ -131,6 +131,7 @@ void loop() {
             Serial.println("[Safety] WATCHDOG TIMEOUT! Reverting to SAFE STATE.");
             g_current_command = Command::NONE;
             g_actuator->safeState();
+            g_udp.resetSequenceTracking();
         }
     }
 

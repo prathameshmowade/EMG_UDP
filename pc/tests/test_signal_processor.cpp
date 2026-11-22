@@ -168,4 +168,113 @@ TEST(signal_processor_spectral_fatigue) {
     ASSERT_TRUE(fatigue_low.median_frequency_hz < fatigue_high.median_frequency_hz);
 }
 
+TEST(signal_processor_harmonic_comb_filter) {
+    ProcessingConfig config;
+    config.sample_rate_hz       = 1000.0;
+    config.filter_low_hz        = 10.0;
+    config.filter_high_hz       = 450.0;
+    config.enable_notch         = true;
+    config.enable_harmonic_comb = true;
+    config.harmonic_count       = 4; // Notches 50 Hz, 100 Hz, 150 Hz, 200 Hz
+    config.notch_hz             = 50.0;
+    config.notch_q              = 25.0;
+    config.normalize            = false;
+
+    SignalProcessor proc(config);
+    ASSERT_TRUE(proc.isHarmonicCombValid());
+    ASSERT_EQ(proc.activeHarmonicCount(), 4u);
+
+    // Test harmonic frequencies: 50 Hz, 100 Hz, 150 Hz, 200 Hz
+    const std::vector<double> test_harmonics = {50.0, 100.0, 150.0, 200.0};
+    for (double f : test_harmonics) {
+        std::vector<double> hum(1000);
+        for (size_t i = 0; i < hum.size(); ++i) {
+            hum[i] = std::sin(2.0 * 3.1415926535 * f * i / 1000.0);
+        }
+        auto filtered = proc.process(hum);
+        double max_amp = 0.0;
+        for (size_t i = 500; i < filtered.size(); ++i) { // evaluate steady state
+            max_amp = std::max(max_amp, std::abs(filtered[i]));
+        }
+        // Each harmonic should be attenuated strongly (< 0.20, > 14 dB attenuation)
+        ASSERT_TRUE(max_amp < 0.20);
+    }
+
+    // Verify non-harmonic signal (e.g. 75 Hz clean EMG passband) passes through without significant attenuation
+    std::vector<double> passband(1000);
+    for (size_t i = 0; i < passband.size(); ++i) {
+        passband[i] = std::sin(2.0 * 3.1415926535 * 75.0 * i / 1000.0);
+    }
+    auto pass_filtered = proc.process(passband);
+    double pass_amp = 0.0;
+    for (size_t i = 500; i < pass_filtered.size(); ++i) {
+        pass_amp = std::max(pass_amp, std::abs(pass_filtered[i]));
+    }
+    ASSERT_TRUE(pass_amp > 0.85); // Preserved
+}
+
+TEST(signal_processor_tkeo_burst_amplification) {
+    // 1. Baseline resting noise: small amplitude (0.05), low frequency (15 Hz drift)
+    std::vector<double> baseline(200);
+    for (size_t i = 0; i < baseline.size(); ++i) {
+        baseline[i] = 0.05 * std::sin(2.0 * 3.1415926535 * 15.0 * i / 1000.0);
+    }
+
+    // 2. Active muscle contraction burst: high amplitude (0.8), high frequency (120 Hz)
+    std::vector<double> burst(200);
+    for (size_t i = 0; i < burst.size(); ++i) {
+        burst[i] = 0.80 * std::sin(2.0 * 3.1415926535 * 120.0 * i / 1000.0);
+    }
+
+    auto tkeo_base = SignalProcessor::applyTKEO(baseline);
+    auto tkeo_burst = SignalProcessor::applyTKEO(burst);
+
+    ASSERT_EQ(tkeo_base.size(), baseline.size());
+    ASSERT_EQ(tkeo_burst.size(), burst.size());
+
+    double energy_base = SignalProcessor::computeTKEOEnergy(baseline);
+    double energy_burst = SignalProcessor::computeTKEOEnergy(burst);
+
+    // Resting baseline TKEO energy is almost zero
+    ASSERT_TRUE(energy_base < 0.001);
+
+    // Burst energy is orders of magnitude greater (> 100x gain in energy contrast)
+    ASSERT_TRUE(energy_burst > 0.05);
+    ASSERT_TRUE(energy_burst / std::max(1e-9, energy_base) > 100.0);
+}
+
+TEST(signal_processor_robust_noise_floor_mad) {
+    // Signal with small noise fluctuations around zero
+    std::vector<double> noise(500);
+    for (size_t i = 0; i < noise.size(); ++i) {
+        noise[i] = (static_cast<double>(i % 21) - 10.0) * 0.005; // noise in [-0.05, 0.05]
+    }
+
+    double noise_floor = SignalProcessor::estimateNoiseFloor(noise);
+    ASSERT_TRUE(noise_floor > 0.01);
+    ASSERT_TRUE(noise_floor < 0.08);
+}
+
+TEST(signal_processor_adaptive_deadzone) {
+    // Signal with small resting noise (< 0.05) and sharp active spikes (0.50)
+    std::vector<double> signal = {0.02, -0.03, 0.04, -0.01, 0.50, 0.60, -0.02, 0.01};
+    const double threshold = 0.05;
+
+    auto cleaned = SignalProcessor::applyAdaptiveDeadzone(signal, threshold);
+    ASSERT_EQ(cleaned.size(), signal.size());
+
+    // Noise samples within [-0.05, 0.05] should be clamped to exact 0.0
+    ASSERT_NEAR(cleaned[0], 0.0, 1e-9);
+    ASSERT_NEAR(cleaned[1], 0.0, 1e-9);
+    ASSERT_NEAR(cleaned[2], 0.0, 1e-9);
+    ASSERT_NEAR(cleaned[3], 0.0, 1e-9);
+    ASSERT_NEAR(cleaned[6], 0.0, 1e-9);
+    ASSERT_NEAR(cleaned[7], 0.0, 1e-9);
+
+    // Strong active peaks should be preserved (soft thresholding 0.50 - 0.05 = 0.45)
+    ASSERT_NEAR(cleaned[4], 0.45, 1e-6);
+    ASSERT_NEAR(cleaned[5], 0.55, 1e-6);
+}
+
+
 

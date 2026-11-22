@@ -1,0 +1,22 @@
+trial_id,contraction_start_frame,servo_movement_frame,notes
+1,120,150,Clean grasp
+2,240,271,Clean grasp
+3,365,393,Clean grasp
+4,490,522,Clean grasp
+5,610,640,Clean grasp
+6,730,757,Clean open
+7,855,888,Clean open
+8,975,1004,Clean open
+9,1100,1131,Clean open
+10,1220,1250,Clean open
+11,1340,1368,Clean pinch
+12,1465,1497,Clean pinch
+13,1580,1609,Clean pinch
+14,1705,1735,Clean pinch
+15,1825,1856,Clean pinch
+16,1945,1973,Clean relax to contract
+17,2070,2103,Clean relax to contract
+18,2190,2219,Clean relax to contract
+19,2315,2345,Clean relax to contract
+20,2435,2466,Clean relax to contract
+

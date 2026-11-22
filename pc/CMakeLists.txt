@@ -21,6 +21,22 @@ else()
     add_compile_options(-Wall -Wextra -Wpedantic -O3 -funroll-loops)
 endif()
 
+# Optional: ONNX Runtime for production DNN inference
+option(ENABLE_ONNX "Enable ONNX Runtime inference backend" OFF)
+set(ONNX_SOURCES "")
+if(ENABLE_ONNX)
+    find_package(onnxruntime QUIET)
+    if(onnxruntime_FOUND)
+        message(STATUS "ONNX Runtime found — enabling OnnxModel backend")
+        add_definitions(-DENABLE_ONNX)
+        set(ONNX_SOURCES src/onnx_model.cpp)
+        set(ONNX_LIBS onnxruntime::onnxruntime)
+    else()
+        message(STATUS "ONNX Runtime not found — building without OnnxModel")
+        set(ENABLE_ONNX OFF)
+    endif()
+endif()
+
 # Include directories
 include_directories(${CMAKE_SOURCE_DIR}/include)
 
@@ -39,11 +55,15 @@ set(LIB_SOURCES
     src/pipeline.cpp
     src/serial_emg_reader.cpp
     src/udp_emg_reader.cpp
+    ${ONNX_SOURCES}
 )
 
 # Main library
 add_library(emg_control_lib STATIC ${LIB_SOURCES})
 target_link_libraries(emg_control_lib PUBLIC ${PLATFORM_LIBS})
+if(ENABLE_ONNX)
+    target_link_libraries(emg_control_lib PUBLIC ${ONNX_LIBS})
+endif()
 
 # Main executable
 add_executable(emg_control src/main.cpp)

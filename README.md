@@ -5,11 +5,11 @@
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux-lightgrey.svg)]()
 [![Hardware](https://img.shields.io/badge/Hardware-RPi%20Pico%20W%20%7C%20ESP32%20%7C%20EMG-brightgreen.svg)]()
 [![License](https://img.shields.io/badge/License-MIT-green.svg)]()
-[![Tests](https://img.shields.io/badge/Tests-45%2F45%20Passing-success.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-48%2F48%20Passing-success.svg)]()
 
-A high-speed, multi-threaded biomedical telemetry and robotic actuator control platform. The system acquires electromyography (EMG) muscle signals from a forearm sensor (via Raspberry Pi Pico W or Arduino), filters noise with cached Butterworth IIR filters, extracts clinical time-domain features in a single memory pass, classifies hand gestures using a Deep Neural Network (MLP / 1D-CNN), and transmits verified, fail-safe binary motor control packets over UDP Wi-Fi and Bluetooth Low Energy (BLE) to an ESP32 micro-controller driving a 5-finger articulated bionic hand with exponential S-curve smoothing.
+A high-speed, multi-threaded biomedical telemetry and robotic actuator control platform. The system acquires electromyography (EMG) muscle signals from a forearm sensor (via Raspberry Pi Pico W or Arduino), filters noise with cached Butterworth IIR filters, extracts clinical time-domain features in a single memory pass, classifies hand gestures using a multi-model AI suite (Deep MLP, Temporal LSTM, 1D-CNN, Random Forest, SVM, XGBoost), continuously refines weights with real-time confidence-gated adaptive learning, and transmits verified, fail-safe binary motor control packets over UDP Wi-Fi and Bluetooth Low Energy (BLE) to an ESP32 microcontroller driving a 5-finger articulated bionic hand.
 
-Includes an interactive **60 FPS Bionic Telemetry Web Workstation** with live oscilloscope, FFT power spectrum, 1-Click In-Browser Calibration Suite, and multi-class neural network probability visualizer.
+Includes the **Neural Command Center v3.0** — an interactive dark cyberpunk 60 FPS AI dashboard with multi-model arena, 5-axis spider/radar chart, adaptive learning progress ring, loss curves, and multi-class probability visualizer.
 
 ---
 
@@ -104,6 +104,11 @@ flowchart LR
 | **Signal (Orange/Yellow)** | **GPIO 18** | — | Hardware PWM output (50 Hz) |
 | **Power (Red / VCC)** | — | **External +5V** | **Do NOT power motor from ESP32 3.3V** |
 | **Ground (Brown/Black)** | **GND** | **External GND** | **Connect ESP32 GND and 5V GND together!** |
+
+> [!TIP]
+> **Using an EMG Sensor v3 with Dual 9V Batteries (`Vs+`, `Vs-`, `GND`, `GND`, `SIG`)?**
+> See the complete, dedicated wiring guide with bipolar schematic diagrams and common-ground rules:
+> 👉 [**EMG Sensor v3 Circuit Connection Guide (Dual 9V Battery Supply)**](file:///d:/EMG%20F/CIRCUIT_CONNECTION_2X9V_BATTERY.md)
 
 ---
 
@@ -212,6 +217,59 @@ python ml/train_cnn.py --epochs 40 --lr 0.005
 ```
 Exports `models/emg_cnn_weights.json` with multi-kernel 1D convolution, spatial max-pooling, and dense classification layers.
 
+### 5. PyTorch Temporal LSTM Classifier
+Captures temporal sequence dynamics of muscle activation (ramp-up, hold, release) across sliding windows:
+```bash
+# Train on synthetic temporal sequences:
+python ml/train_lstm.py --synthetic --epochs 60 --seq_len 10
+
+# Or train on custom feature CSV:
+python ml/train_lstm.py --data features.csv --epochs 80
+```
+Exports `models/emg_lstm_weights.json` and ONNX metadata.
+
+### 6. Classical Machine Learning Suite (RF, SVM, XGBoost)
+High-performance classical classifiers with cross-validation and comparison:
+```bash
+# Compare Random Forest, SVM (RBF), and XGBoost on synthetic data:
+python ml/train_classical_ml.py --synthetic --compare
+
+# Train specific model with hyperparameter tuning:
+python ml/train_classical_ml.py --synthetic --model rf --trees 100
+```
+Exports models to `models/emg_rf_model.pkl`, `models/emg_svm_model.pkl`, and `models/emg_xgb_model.json`.
+
+### 7. Universal Cross-Model Benchmark Suite
+Cross-evaluates all trained models on a shared test dataset to produce standardized accuracy, F1-score, and latency comparisons:
+```bash
+python ml/benchmark_models.py
+```
+Exports results to `models/benchmark_results.json` and powers the dashboard Radar Chart.
+
+### 8. Production ONNX Export Utility
+Converts PyTorch and scikit-learn models to standard `.onnx` for C++ inference via ONNX Runtime:
+```bash
+# Export all trained models:
+python ml/export_to_onnx.py --model all
+
+# Or export individually:
+python ml/export_to_onnx.py --model mlp
+python ml/export_to_onnx.py --model lstm
+python ml/export_to_onnx.py --model cnn
+```
+
+### 9. Real-Time Adaptive Learning Engine
+Continuously adapts the neural network during live operation using confidence-gated pseudo-labeling with catastrophic forgetting prevention:
+```bash
+# Test adaptive learner with continuous stream:
+python ml/adaptive_learner.py --synthetic --steps 500
+```
+Features:
+- **Confidence Gate**: Only ingests predictions with confidence ≥ 0.85.
+- **Replay Buffer**: Circular buffer mixing 70% recent samples with 30% historical baseline data.
+- **Drift Monitoring**: Kullback-Leibler divergence tracking between baseline and rolling distributions.
+- **Freeze/Unfreeze API**: WebSocket-controlled safety lock.
+
 ---
 
 ## Building the PC Application
@@ -281,18 +339,31 @@ d:\EMG\pc\build\emg_tests.exe
 
 ---
 
-## Telemetry Web Dashboard
+## Neural Command Center v3.0 — AI Dashboard
 
-Open **[http://localhost:8080](http://localhost:8080)** to access the live workstation.
+Open **[http://localhost:8080](http://localhost:8080)** to access the live command center.
 
-### Workstation Highlights:
-- **Multi-Mode Oscilloscope**: Switch between **Time-Domain (1 kHz)**, **FFT Frequency Spectrum (20–450 Hz)** with Median Power Frequency (MDF) tracking, or **Dual Split View**.
-- **Deep Neural Network Softmax Visualizer**: Displays live probability bars for all 4 classes (`RELAX`, `GRASP`, `OPEN`, `CLOSE`) with the winning class illuminated.
-- **Articulated Cybernetic Hand**: 5 articulating mechanical fingers that flex, pinch, or spread wide in real time matching the servo position.
-- **1-Click CSV Export**: Click **EXPORT CSV** to download captured EMG feature telemetry for clinical data analysis.
-- **Fail-Safe Watchdog Indicator**: Alerts immediately if sensor communication drops.
+```bash
+python dashboard/server.py
+```
 
-### Keyboard Shortcuts:
+### Dashboard Highlights:
+- **Dark Cyberpunk Design System**: Ultra-modern deep slate glassmorphism with vibrant neon cyan (`#00f0ff`), violet (`#8b5cf6`), and emerald (`#00ff88`) illumination.
+- **3-Column Tactical Command Center**:
+  - **Column 1: Signal Intelligence**: 60 FPS neon oscilloscope (Time-Domain, FFT Spectrum, Dual Split View), peak voltage HUD, median power frequency (MDF) tracker, and 6 animated clinical feature meters (RMS, MAV, VAR, WL, ZC, SSC).
+  - **Column 2: AI Model Arena**:
+    - **Active Model Selector**: Dropdown to switch live inference between MLP, LSTM, 1D-CNN, Random Forest, SVM, and XGBoost.
+    - **5-Axis Radar / Spider Chart**: Interactive canvas-rendered performance comparison (Accuracy, Latency, Compactness, Sequence Robustness, F1-Score) highlighting the active model.
+    - **Deep Softmax Distribution**: Real-time 4-class probability bars with winning class illumination and confidence safety gate (≥60%).
+  - **Column 3: Adaptive Learning & Actuation**:
+    - **Adaptive Learning Engine**: Circular SVG adaptation progress ring, replay buffer sample counter (`X / 2000`), model drift score meter, and neon freeze/unfreeze safety toggle.
+    - **Bionic Actuator**: Smooth SVG servo gauge (-90° to +90°) and 5-finger articulated cybernetic hand that grasps, pinches, and extends dynamically.
+- **Diagnostic Footer Strip**: Real-time telemetry monitoring packets received, rate (Hz), sequence monotonicity, CRC-16 integrity, end-to-end pipeline latency (ms), and sub-millisecond AI inference time (µs).
+- **AI Training & Calibration Modal**: 1-click in-browser calibration workflow featuring live canvas loss curve chart and 4×4 confusion matrix heatmap.
+- **Web Audio Biofeedback**: Synthetic acoustic cues for gesture transitions and pitch-modulated RMS muscle contraction sonification.
+- **1-Click CSV Export**: Download captured multi-feature EMG telemetry snapshots for offline research.
+
+### Global Keyboard Shortcuts:
 | Key | Action |
 | :---: | :--- |
 | `1` | Test command: **RELAX (90°)** |
@@ -301,7 +372,7 @@ Open **[http://localhost:8080](http://localhost:8080)** to access the live works
 | `4` | Test command: **CLOSE (0°)** |
 | `SPACE` | Trigger **SAFE STATE (90°)** |
 | `P` | Pause / Resume Oscilloscope |
-| `T` | Open Arm Calibration Modal |
+| `T` | Open AI Training & Calibration Suite |
 
 ---
 

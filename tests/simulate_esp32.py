@@ -50,6 +50,7 @@ def crc16(data: bytes) -> int:
 
 def run_simulator(port=8888, watchdog_timeout=0.5):
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind(("0.0.0.0", port))
     sock.settimeout(0.1)  # 100ms non-blocking check for watchdog
 
@@ -72,24 +73,38 @@ def run_simulator(port=8888, watchdog_timeout=0.5):
             now = time.time()
             try:
                 data, addr = sock.recvfrom(64)
-                if len(data) != 16:
-                    print(f"[ESP32] Invalid packet length: {len(data)} bytes (expected 16)")
-                    total_bad_crc += 1
-                    continue
+                if len(data) == 16:
+                    # Unpack v1: version(B), cmd(B), seq(I), timestamp(I), conf(f), crc(H)
+                    version, cmd_id, seq, ts, conf, rx_crc = struct.unpack("<BBIIfH", data)
+                    calc_crc = crc16(data[:14])
+                    if calc_crc != rx_crc:
+                        print(f"[ESP32] CRC MISMATCH! Got 0x{rx_crc:04X}, expected 0x{calc_crc:04X}")
+                        total_bad_crc += 1
+                        continue
+                    angle = SERVO_ANGLES.get(cmd_id, 90)
 
-                # Unpack: version(B), cmd(B), seq(I), timestamp(I), conf(f), crc(H)
-                version, cmd_id, seq, ts, conf, rx_crc = struct.unpack("<BBIIfH", data)
-                calc_crc = crc16(data[:14])
+                elif len(data) == 24:
+                    # Unpack v2: version(B), cmd(B), seq(I), timestamp(I), conf(f), intensity(B), mask(B), angles(5B), res(B), crc(H)
+                    version, cmd_id, seq, ts, conf, intensity, mask, a0, a1, a2, a3, a4, res, rx_crc = struct.unpack("<BBIIfBBB5BBH", data)
+                    calc_crc = crc16(data[:22])
+                    if calc_crc != rx_crc:
+                        print(f"[ESP32] CRC v2 MISMATCH! Got 0x{rx_crc:04X}, expected 0x{calc_crc:04X}")
+                        total_bad_crc += 1
+                        continue
+                    angle = a0
 
-                if calc_crc != rx_crc:
-                    print(f"[ESP32] CRC MISMATCH! Got 0x{rx_crc:04X}, expected 0x{calc_crc:04X}")
+                else:
+                    print(f"[ESP32] Invalid packet length: {len(data)} bytes (expected 16 or 24)")
                     total_bad_crc += 1
                     continue
 
                 if has_first and seq <= last_seq:
-                    print(f"[ESP32] OUT-OF-ORDER packet dropped: seq {seq} <= last {last_seq}")
-                    total_out_of_order += 1
-                    continue
+                    if seq <= 10 and last_seq > 10:
+                        last_seq = seq
+                    else:
+                        print(f"[ESP32] OUT-OF-ORDER packet dropped: seq {seq} <= last {last_seq}")
+                        total_out_of_order += 1
+                        continue
 
                 # Valid packet
                 last_seq = seq
@@ -98,12 +113,11 @@ def run_simulator(port=8888, watchdog_timeout=0.5):
                 total_rx += 1
 
                 cmd_name = COMMAND_NAMES.get(cmd_id, f"UNKNOWN({cmd_id})")
-                angle = SERVO_ANGLES.get(cmd_id, 90)
 
-                if cmd_id != current_command:
+                if cmd_id != current_command or angle != current_angle:
                     current_command = cmd_id
                     current_angle = angle
-                    print(f"[ACTUATOR] >>> GESTURE: {cmd_name:<6} | Servo: {current_angle:3d}° | Conf: {conf:.2f} | Seq: {seq}")
+                    print(f"[ACTUATOR] >>> GESTURE: {cmd_name:<6} | Servo: {current_angle:3d}° | Conf: {conf:.2f} | Seq: {seq} (v{version})")
 
             except socket.timeout:
                 pass
@@ -115,6 +129,8 @@ def run_simulator(port=8888, watchdog_timeout=0.5):
                     print("[SAFETY] >>> Actuator moved to SAFE STATE (Servo 90° Neutral)")
                     current_command = 0
                     current_angle = 90
+                has_first = False
+                last_seq = 0
 
     except KeyboardInterrupt:
         print("\nSimulator stopped.")

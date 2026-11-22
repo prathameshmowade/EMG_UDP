@@ -1,0 +1,13 @@
+{
+  "model_name": "EMG_XGBoost",
+  "n_rounds": 50,
+  "max_depth": 4,
+  "n_classes": 4,
+  "classes": {
+    "1": "RELAX",
+    "2": "GRASP",
+    "3": "OPEN",
+    "4": "CLOSE"
+  },
+  "note": "Use pickle for full model, this is metadata only"
+}

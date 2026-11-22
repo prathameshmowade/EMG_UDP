@@ -11,6 +11,7 @@ SignalProcessor::SignalProcessor(const ProcessingConfig& config)
     : config_(config) {
     computeFilterCoefficients();
     computeNotchCoefficients();
+    computeHarmonicCombCoefficients();
 }
 
 void SignalProcessor::computeFilterCoefficients() {
@@ -87,6 +88,44 @@ void SignalProcessor::computeNotchCoefficients() {
     notch_valid_ = true;
 }
 
+void SignalProcessor::computeHarmonicCombCoefficients() {
+    harmonic_sections_.clear();
+    if (!config_.enable_harmonic_comb) return;
+
+    const double fs = config_.sample_rate_hz;
+    const double base_fn = config_.notch_hz;
+    const double Q = (config_.notch_q > 0.1) ? config_.notch_q : 30.0;
+    const int count = (config_.harmonic_count > 0) ? config_.harmonic_count : 4;
+
+    if (fs <= 0.0 || base_fn <= 0.0) return;
+
+    const double nyquist = fs * 0.5;
+    for (int h = 1; h <= count; ++h) {
+        const double fn = base_fn * h;
+        if (fn >= nyquist - 5.0) break; // stay within Nyquist boundary
+
+        const double w0 = 2.0 * PI * fn / fs;
+        const double cos_w0 = std::cos(w0);
+        const double sin_w0 = std::sin(w0);
+        const double alpha  = sin_w0 / (2.0 * Q);
+
+        const double b0 = 1.0;
+        const double b1 = -2.0 * cos_w0;
+        const double b2 = 1.0;
+        const double a0 = 1.0 + alpha;
+        const double a1 = -2.0 * cos_w0;
+        const double a2 = 1.0 - alpha;
+
+        BiquadCoeffs section;
+        section.b0 = b0 / a0;
+        section.b1 = b1 / a0;
+        section.b2 = b2 / a0;
+        section.a1 = a1 / a0;
+        section.a2 = a2 / a0;
+        harmonic_sections_.push_back(section);
+    }
+}
+
 std::vector<double> SignalProcessor::process(const std::vector<double>& raw_samples) const {
     const size_t n = raw_samples.size();
     if (n == 0) return {};
@@ -100,7 +139,6 @@ std::vector<double> SignalProcessor::process(const std::vector<double>& raw_samp
     const double mean = sum / static_cast<double>(n);
 
     std::vector<double> output(n);
-    double max_abs = 0.0;
 
     if (filter_valid_) {
         // Pass 2: Direct Form II Transposed IIR bandpass filter with inline DC subtraction
@@ -111,36 +149,36 @@ std::vector<double> SignalProcessor::process(const std::vector<double>& raw_samp
             z1 = nb1_ * x - na1_ * y + z2;
             z2 = nb2_ * x - na2_ * y;
             output[i] = y;
-            const double abs_y = std::abs(y);
-            if (abs_y > max_abs) max_abs = abs_y;
         }
     } else {
         // Filter bypass
         for (size_t i = 0; i < n; ++i) {
-            const double x = raw_samples[i] - mean;
-            output[i] = x;
-            const double abs_x = std::abs(x);
-            if (abs_x > max_abs) max_abs = abs_x;
+            output[i] = raw_samples[i] - mean;
         }
     }
 
-    // Pass 3 (optional): Cascade 50Hz/60Hz Notch Filter
-    if (notch_valid_) {
-        double nz1 = 0.0, nz2 = 0.0;
-        max_abs = 0.0;
+    // Pass 3: Notch Filtering (Harmonic Comb or Single Notch)
+    if (config_.enable_harmonic_comb && !harmonic_sections_.empty()) {
+        output = harmonicCombFilter(output);
+    } else if (notch_valid_) {
+        output = notchFilter(output);
+    }
+
+    // Pass 4 (optional): Adaptive Noise Floor Deadzone Auto-Zeroing
+    if (config_.enable_deadzone) {
+        const double noise_floor = estimateNoiseFloor(output);
+        const double threshold = config_.deadzone_factor * noise_floor;
+        output = applyAdaptiveDeadzone(output, threshold);
+    }
+
+    // Pass 5 (optional): In-place peak normalization
+    if (config_.normalize) {
+        double max_abs = 0.0;
         for (size_t i = 0; i < n; ++i) {
-            const double x = output[i];
-            const double y = notch_b0_ * x + nz1;
-            nz1 = notch_b1_ * x - notch_a1_ * y + nz2;
-            nz2 = notch_b2_ * x - notch_a2_ * y;
-            output[i] = y;
-            const double abs_y = std::abs(y);
+            const double abs_y = std::abs(output[i]);
             if (abs_y > max_abs) max_abs = abs_y;
         }
-    }
 
-    // Pass 4 (optional): In-place peak normalization
-    if (config_.normalize) {
         if (max_abs < 1e-10) {
             std::fill(output.begin(), output.end(), 0.0);
         } else {
@@ -169,6 +207,89 @@ std::vector<double> SignalProcessor::notchFilter(const std::vector<double>& samp
         output[i] = y;
     }
     return output;
+}
+
+std::vector<double> SignalProcessor::harmonicCombFilter(const std::vector<double>& samples) const {
+    const size_t n = samples.size();
+    if (n == 0 || harmonic_sections_.empty()) return samples;
+
+    std::vector<double> current = samples;
+    std::vector<double> next(n);
+
+    for (const auto& sec : harmonic_sections_) {
+        double z1 = 0.0, z2 = 0.0;
+        for (size_t i = 0; i < n; ++i) {
+            const double x = current[i];
+            const double y = sec.b0 * x + z1;
+            z1 = sec.b1 * x - sec.a1 * y + z2;
+            z2 = sec.b2 * x - sec.a2 * y;
+            next[i] = y;
+        }
+        current = next;
+    }
+    return current;
+}
+
+std::vector<double> SignalProcessor::applyTKEO(const std::vector<double>& samples) {
+    const size_t n = samples.size();
+    if (n < 3) return samples;
+
+    std::vector<double> tkeo(n, 0.0);
+    for (size_t i = 1; i < n - 1; ++i) {
+        // Discrete Teager-Kaiser Energy: psi(x[n]) = x[n]^2 - x[n-1]*x[n+1]
+        const double val = (samples[i] * samples[i]) - (samples[i - 1] * samples[i + 1]);
+        tkeo[i] = (val > 0.0) ? val : 0.0;
+    }
+    // Boundary replicates
+    tkeo[0] = tkeo[1];
+    tkeo[n - 1] = tkeo[n - 2];
+    return tkeo;
+}
+
+double SignalProcessor::computeTKEOEnergy(const std::vector<double>& samples) {
+    const auto tkeo = applyTKEO(samples);
+    if (tkeo.empty()) return 0.0;
+    double sum = 0.0;
+    for (double v : tkeo) sum += v;
+    return sum / static_cast<double>(tkeo.size());
+}
+
+double SignalProcessor::estimateNoiseFloor(const std::vector<double>& samples) {
+    const size_t n = samples.size();
+    if (n == 0) return 0.0;
+
+    std::vector<double> sorted = samples;
+    std::sort(sorted.begin(), sorted.end());
+    const double median = (n % 2 == 0) ? (sorted[n / 2 - 1] + sorted[n / 2]) * 0.5 : sorted[n / 2];
+
+    std::vector<double> abs_diffs(n);
+    for (size_t i = 0; i < n; ++i) {
+        abs_diffs[i] = std::abs(samples[i] - median);
+    }
+    std::sort(abs_diffs.begin(), abs_diffs.end());
+    const double mad = (n % 2 == 0) ? (abs_diffs[n / 2 - 1] + abs_diffs[n / 2]) * 0.5 : abs_diffs[n / 2];
+
+    // 1.4826 is normal distribution consistency scaling for MAD
+    return 1.4826 * mad;
+}
+
+std::vector<double> SignalProcessor::applyAdaptiveDeadzone(const std::vector<double>& samples, double threshold) {
+    const size_t n = samples.size();
+    if (n == 0) return {};
+    if (threshold <= 0.0) return samples;
+
+    std::vector<double> result(n);
+    for (size_t i = 0; i < n; ++i) {
+        const double x = samples[i];
+        const double abs_x = std::abs(x);
+        if (abs_x <= threshold) {
+            result[i] = 0.0; // Auto-zero resting noise floor
+        } else {
+            // Soft-thresholding: preserve signal continuity above threshold
+            result[i] = (x > 0.0) ? (x - threshold) : (x + threshold);
+        }
+    }
+    return result;
 }
 
 SpectralFatigue SignalProcessor::computeSpectralFatigue(const std::vector<double>& samples) const {

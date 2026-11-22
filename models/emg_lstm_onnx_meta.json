@@ -1,0 +1,14 @@
+{
+  "model_type": "lstm",
+  "source_weights": "models/emg_lstm_weights.json",
+  "input_shape": [
+    1,
+    10,
+    6
+  ],
+  "output_shape": [
+    1,
+    4
+  ],
+  "note": "Use ml/export_to_onnx.py to convert to actual ONNX format with PyTorch"
+}

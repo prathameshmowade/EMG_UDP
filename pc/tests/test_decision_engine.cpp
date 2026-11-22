@@ -108,4 +108,50 @@ TEST(decision_engine_debounce_majority_voting) {
     ASSERT_EQ(d_open3.command, Command::OPEN);
 }
 
+TEST(decision_engine_schmitt_trigger_hysteresis) {
+    DecisionEngine engine;
+    // Set hysteresis: 0.75 needed to activate, 0.50 allows holding
+    engine.setHysteresis(0.75, 0.50);
+
+    // Initial state: RELAX
+    ASSERT_TRUE(engine.isHysteresisEnabled());
+
+    // Confidence 0.65 is below upper threshold (0.75) -> stays NONE/RELAX
+    auto d1 = engine.decide(Prediction{2, 0.65});
+    ASSERT_EQ(d1.command, Command::NONE);
+
+    // Confidence 0.80 crosses upper threshold -> triggers GRASP
+    auto d2 = engine.decide(Prediction{2, 0.80});
+    ASSERT_EQ(d2.command, Command::GRASP);
+
+    // Confidence drops to 0.60 (between 0.50 and 0.75): stays GRASP without chattering!
+    auto d3 = engine.decide(Prediction{2, 0.60});
+    ASSERT_EQ(d3.command, Command::GRASP);
+
+    // Confidence drops below lower threshold (0.45 < 0.50) -> releases back to NONE
+    auto d4 = engine.decide(Prediction{2, 0.45});
+    ASSERT_EQ(d4.command, Command::NONE);
+}
+
+TEST(decision_engine_noise_floor_gating) {
+    DecisionEngine engine(0.60);
+    engine.setNoiseFloorGating(true, 6.0); // require at least 6 dB SNR
+    ASSERT_TRUE(engine.isNoiseGatingEnabled());
+
+    // When signal RMS is very low (e.g. 0.01) with noise floor 0.02 (SNR < 0 dB):
+    engine.updateSignalMetrics(0.01, 0.02);
+
+    // Even if ML spurious prediction has high confidence, noise gating forces RELAX!
+    auto d_noisy = engine.decide(Prediction{2, 0.95});
+    ASSERT_EQ(d_noisy.command, Command::RELAX);
+    ASSERT_EQ(d_noisy.intensity, 0);
+
+    // When genuine contraction arrives (RMS 0.50, noise floor 0.02 -> SNR = 28 dB):
+    engine.updateSignalMetrics(0.50, 0.02);
+    auto d_clear = engine.decide(Prediction{2, 0.95});
+    ASSERT_EQ(d_clear.command, Command::GRASP);
+    ASSERT_EQ(d_clear.intensity, 95);
+}
+
+
 

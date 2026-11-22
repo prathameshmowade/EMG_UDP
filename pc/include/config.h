@@ -32,9 +32,10 @@ struct SystemConfig {
     FeatureConfig features;
 
     // ML
-    std::string ml_model_type  = "mock";
+    std::string ml_model_type  = "mock";  // "mock", "neural_net", "mlp", or "onnx"
     std::string ml_model_path  = "";
     double      confidence_threshold = 0.6;
+    int         onnx_sequence_length = 10;  // For LSTM models: timesteps in input sequence
 
     // Decision mapping & debouncing
     std::map<int, Command> decision_mapping = {

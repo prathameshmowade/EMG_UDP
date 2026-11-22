@@ -21,6 +21,25 @@ void DecisionEngine::setConfidenceThreshold(double threshold) {
     confidence_threshold_ = threshold;
 }
 
+void DecisionEngine::setHysteresis(double upper_threshold, double lower_threshold) {
+    hysteresis_enabled_ = true;
+    hysteresis_upper_   = upper_threshold;
+    hysteresis_lower_   = lower_threshold;
+}
+
+void DecisionEngine::setNoiseFloorGating(bool enabled, double min_snr_db) {
+    noise_gating_enabled_ = enabled;
+    min_snr_db_           = min_snr_db;
+}
+
+void DecisionEngine::updateSignalMetrics(double signal_rms, double noise_floor) {
+    if (noise_floor > 1e-9) {
+        current_snr_db_ = 20.0 * std::log10(std::max(signal_rms, 1e-9) / noise_floor);
+    } else {
+        current_snr_db_ = 40.0;
+    }
+}
+
 void DecisionEngine::setDebounce(size_t window_size, size_t min_votes) {
     debounce_window_size_ = window_size;
     debounce_min_votes_   = (min_votes > 0) ? min_votes : 1;
@@ -38,9 +57,25 @@ Decision DecisionEngine::decide(const Prediction& prediction) const {
     decision.confidence  = prediction.confidence;
     decision.timestamp_ms = currentTimestampMs();
 
+    // Check Noise Floor SNR Gating: if SNR < threshold, force RELAX/NONE
+    if (noise_gating_enabled_ && current_snr_db_ < min_snr_db_) {
+        decision.command = Command::RELAX;
+        decision.intensity = 0;
+        decision.finger_angles = {90, 90, 90, 90, 90};
+        last_stable_command_ = Command::RELAX;
+        return decision;
+    }
+
+    // Determine active threshold based on Schmitt Trigger Hysteresis
+    double active_thresh = confidence_threshold_;
+    if (hysteresis_enabled_) {
+        const bool currently_active = (last_stable_command_ != Command::NONE && last_stable_command_ != Command::RELAX);
+        active_thresh = currently_active ? hysteresis_lower_ : hysteresis_upper_;
+    }
+
     // Map candidate command based on confidence gating
     Command raw_command = Command::NONE;
-    if (prediction.confidence >= confidence_threshold_) {
+    if (prediction.confidence >= active_thresh) {
         auto it = class_to_command_.find(prediction.class_id);
         if (it != class_to_command_.end()) {
             raw_command = it->second;
@@ -65,6 +100,7 @@ Decision DecisionEngine::decide(const Prediction& prediction) const {
         }
         decision.command = last_stable_command_;
     } else {
+        last_stable_command_ = raw_command;
         decision.command = raw_command;
     }
 

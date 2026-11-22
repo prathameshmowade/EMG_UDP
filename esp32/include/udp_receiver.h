@@ -66,9 +66,14 @@ public:
 
         if (config_.enforce_sequence && has_received_first_) {
             if (out_packet.sequence_number <= last_sequence_) {
-                // Out-of-order or duplicate packet
-                packets_out_of_order_++;
-                return false;
+                // Sender restarted (sequence number reset to a low value or wrapped)
+                if (out_packet.sequence_number <= 10 && last_sequence_ > 10) {
+                    last_sequence_ = out_packet.sequence_number;
+                } else {
+                    // Out-of-order or duplicate packet
+                    packets_out_of_order_++;
+                    return false;
+                }
             }
         }
 
@@ -80,6 +85,11 @@ public:
         (void)out_packet;
         return false;
 #endif
+    }
+
+    void resetSequenceTracking() {
+        has_received_first_ = false;
+        last_sequence_ = 0;
     }
 
     uint32_t getPacketsReceived() const { return packets_received_; }

@@ -165,8 +165,9 @@ bool Config::load(const std::string& filepath, SystemConfig& config) {
     if (kv.count("decisions.debounce_min_votes"))   config.debounce_min_votes   = static_cast<size_t>(toInt(kv["decisions.debounce_min_votes"], 3));
 
     // UDP
-    if (kv.count("udp.esp32_ip"))   config.udp.esp32_ip   = kv["udp.esp32_ip"];
-    if (kv.count("udp.esp32_port")) config.udp.esp32_port  = static_cast<uint16_t>(toInt(kv["udp.esp32_port"], 8888));
+    if (kv.count("udp.esp32_ip"))          config.udp.esp32_ip          = kv["udp.esp32_ip"];
+    if (kv.count("udp.esp32_port"))        config.udp.esp32_port        = static_cast<uint16_t>(toInt(kv["udp.esp32_port"], 8888));
+    if (kv.count("udp.protocol_version"))  config.udp.protocol_version  = static_cast<uint8_t>(toInt(kv["udp.protocol_version"], 1));
 
     // Queues
     if (kv.count("queues.ring_buffer_capacity"))    config.ring_buffer_capacity    = static_cast<size_t>(toInt(kv["queues.ring_buffer_capacity"], 4096));
@@ -212,7 +213,8 @@ bool Config::save(const std::string& filepath, const SystemConfig& config) {
     file << "    },\n";
     file << "    \"udp\": {\n";
     file << "        \"esp32_ip\": \"" << config.udp.esp32_ip << "\",\n";
-    file << "        \"esp32_port\": " << config.udp.esp32_port << "\n";
+    file << "        \"esp32_port\": " << config.udp.esp32_port << ",\n";
+    file << "        \"protocol_version\": " << static_cast<int>(config.udp.protocol_version) << "\n";
     file << "    }\n";
     file << "}\n";
 
