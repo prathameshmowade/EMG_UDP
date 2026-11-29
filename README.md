@@ -105,6 +105,11 @@ flowchart LR
 | **Power (Red / VCC)** | — | **External +5V** | **Do NOT power motor from ESP32 3.3V** |
 | **Ground (Brown/Black)** | **GND** | **External GND** | **Connect ESP32 GND and 5V GND together!** |
 
+> [!TIP]
+> **Using an EMG Sensor v3 with Dual 9V Batteries (`Vs+`, `Vs-`, `GND`, `GND`, `SIG`)?**
+> See the complete, dedicated wiring guide with bipolar schematic diagrams and common-ground rules:
+> 👉 [**EMG Sensor v3 Circuit Connection Guide (Dual 9V Battery Supply)**](file:///d:/EMG%20F/CIRCUIT_CONNECTION_2X9V_BATTERY.md)
+
 ---
 
 ## Quick Start: Zero-Hardware Demo

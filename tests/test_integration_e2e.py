@@ -37,6 +37,7 @@ def main():
     # 2. Prepare test config.json
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     test_config_path = os.path.join(repo_root, "pc", "build", "test_e2e_config.json")
+    os.makedirs(os.path.dirname(test_config_path), exist_ok=True)
     base_config_path = os.path.join(repo_root, "pc", "config.json")
     # Load base config, set source to fake and target to localhost
     with open(base_config_path, "r") as f:
@@ -51,6 +52,8 @@ def main():
 
     # 3. Launch emg_control.exe as a subprocess
     exe_candidates = [
+        os.path.join(repo_root, "build", "Release", "emg_control.exe"),
+        os.path.join(repo_root, "build", "emg_control.exe"),
         os.path.join(repo_root, "pc", "build", "Release", "emg_control.exe"),
         os.path.join(repo_root, "pc", "build", "emg_control.exe")
     ]

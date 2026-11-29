@@ -3,426 +3,851 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EMG Bionic Control System — High-Speed Telemetry Workstation</title>
-    <meta name="description" content="Medical-grade real-time EMG signal processing, Deep Learning gesture inference, and bionic servo actuator telemetry workstation.">
-    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <title>MyoSense — Biomedical EMG &amp; Vision Telemetry Workstation</title>
+    <meta name="description" content="Clinical real-time EMG signal acquisition, MediaPipe hand landmark recognition, multi-modal command fusion, and ESP32 servo actuator telemetry.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
-<body class="theme-cyber">
+<body>
     <div class="dashboard-container">
-        <!-- Top Navigation / Telemetry Header -->
+        <!-- Top Clinical Control Bar -->
         <header class="dashboard-header">
             <div class="brand-section">
-                <div class="pulse-indicator" id="system-status-indicator"></div>
+                <div class="brand-mark" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M2 12h3l2.5-6 4 12 3.5-8 2 2H22"/>
+                    </svg>
+                </div>
                 <div class="brand-text">
                     <div class="brand-row">
-                        <h1 class="brand-title">BIONIC TELEMETRY WORKSTATION</h1>
-                        <span class="version-tag">v2.1 PRO</span>
+                        <h1 class="brand-title">MyoSense Workstation</h1>
+                        <span class="pulse-indicator" id="system-status-indicator" title="System heartbeat"></span>
                     </div>
-                    <span class="brand-subtitle">Real-Time EMG Acquisition • Deep Neural Network Inference • ESP32 Actuator Control</span>
+                    <span class="brand-subtitle">EMG Telemetry • Computer Vision Fusion • Prosthetic Actuation</span>
                 </div>
             </div>
 
-            <!-- Header Diagnostic Badges -->
-            <div class="header-badges">
-                <div class="status-badge" id="ws-badge" title="WebSocket link to telemetry server">
-                    <span class="badge-dot dot-offline" id="ws-dot"></span>
-                    <span id="ws-status-text">DISCONNECTED</span>
+            <!-- Integrated Operating Mode Switch -->
+            <div class="header-mode-group" id="mode-selector-bar">
+                <div class="segmented-control" role="radiogroup" aria-label="Operating Mode">
+                    <button class="mode-btn" id="mode-camera-only" data-mode="camera_only" title="Control exclusively via camera hand recognition">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                        <span>Camera</span>
+                    </button>
+                    <button class="mode-btn" id="mode-emg-only" data-mode="emg_only" title="Preserve original EMG-only pipeline control">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                        <span>EMG</span>
+                    </button>
+                    <button class="mode-btn active" id="mode-combined" data-mode="combined" title="Combined vision + EMG multi-modal fusion (Hotkey: M)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="12" r="5"/><circle cx="16" cy="12" r="5"/></svg>
+                        <span>Combined</span>
+                    </button>
                 </div>
-                <div class="status-badge" id="udp-badge" title="UDP datagram link to C++ pipeline & ESP32">
-                    <span class="badge-dot dot-offline" id="udp-dot"></span>
-                    <span id="udp-status-text">UDP: WAITING</span>
-                </div>
-                <div class="status-badge watchdog-badge" id="watchdog-badge" title="Failsafe watchdog: stops motor if stream interrupts > 500ms">
-                    <span class="badge-dot dot-online" id="watchdog-dot"></span>
-                    <span id="watchdog-text">SAFETY WATCHDOG: ARMED</span>
-                </div>
-                <div class="header-clock" id="session-clock" title="Active session run time">SESSION 00:00:00</div>
             </div>
 
-            <!-- Header Quick Action Bar -->
+            <!-- Header Actions -->
             <div class="header-actions">
-                <button class="btn-action btn-train" id="btn-open-train" title="Calibrate & train neural network on your physical arm">
-                    <span class="btn-icon">🧠</span> TRAIN MY ARM
+                <div class="header-clock" id="session-clock" title="Active session duration">00:00:00</div>
+                <button class="btn-action" id="btn-open-train" title="Calibrate &amp; train neural network (Hotkey: T)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                    <span>Calibrate</span>
                 </button>
-                <button class="btn-action" id="btn-export-csv" title="Export recent EMG telemetry samples to CSV">
-                    <span class="btn-icon">📥</span> EXPORT CSV
+                <button class="btn-action" id="btn-export-csv" title="Export telemetry history to CSV">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Export</span>
                 </button>
-                <button class="btn-action btn-icon-only" id="btn-toggle-scanlines" title="Toggle retro cyber scanline effect">
-                    <span>⚡</span>
+                <button class="btn-action btn-icon-only" id="btn-toggle-scanlines" title="Toggle oscilloscope scanlines">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
                 </button>
-                <button class="btn-action btn-icon-only" id="btn-toggle-audio" title="Toggle audio click on gesture change">
-                    <span id="audio-icon">🔇</span>
+                <button class="btn-action btn-icon-only" id="btn-toggle-audio" title="Toggle audio feedback">
+                    <span id="audio-icon" class="svg-slot" aria-label="Audio muted">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+                    </span>
+                </button>
+                <button class="btn-action btn-emergency-stop" id="btn-emergency-stop" title="Manual Emergency STOP — lock actuator in safe neutral position (Hotkey: Esc)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><rect x="9" y="9" width="6" height="6"/></svg>
+                    <span>Emergency Stop</span>
                 </button>
             </div>
         </header>
 
-        <!-- Main Dashboard Grid -->
-        <main class="dashboard-grid">
-            <!-- Left Column: Oscilloscope, Spectral Analyzer & Feature Gauges -->
-            <section class="grid-card oscilloscope-card">
-                <div class="card-header">
-                    <div class="card-title-group">
-                        <span class="card-icon">⚡</span>
-                        <div>
-                            <h2>Bio-Signal Oscilloscope & Spectral Analyzer</h2>
-                            <span class="card-caption">Sampling: 1000 Hz • Butterworth IIR Filter 20–450 Hz • 256 Sample Window</span>
+        <!-- Sub-Header Telemetry & Hardware Link Ribbon -->
+        <section class="status-ribbon">
+            <div class="ribbon-badges">
+                <div class="status-badge" id="ws-badge" title="WebSocket telemetry connection">
+                    <span class="badge-dot dot-offline" id="ws-dot"></span>
+                    <span class="badge-key">Link</span>
+                    <span class="badge-val" id="ws-status-text">DISCONNECTED</span>
+                </div>
+                <div class="status-badge" id="tx-badge" title="Sending End: EMG sensor hardware link">
+                    <span class="badge-dot dot-simulated" id="tx-dot"></span>
+                    <span id="tx-status-text">TX SENSOR: READY</span>
+                </div>
+                <div class="status-badge" id="rx-badge" title="Receiving End: Actuator hardware link">
+                    <span class="badge-dot dot-simulated" id="rx-dot"></span>
+                    <span id="rx-status-text">RX ACTUATOR: ARMED</span>
+                </div>
+                <div class="status-badge watchdog-badge" id="watchdog-badge" title="Safety Watchdog (500ms timeout)">
+                    <span class="badge-dot dot-online" id="watchdog-dot"></span>
+                    <span id="watchdog-text">SAFETY WATCHDOG: ARMED</span>
+                </div>
+            </div>
+            <div class="mode-status" id="emergency-status-pill">
+                <span class="badge-dot dot-online" id="emergency-status-dot"></span>
+                <span id="emergency-status-text">SYSTEM NOMINAL • SAFE START</span>
+            </div>
+        </section>
+
+        <!-- Compact Hardware Signal Path Topology -->
+        <section class="hardware-connection-deck" id="hardware-deck">
+            <div class="deck-title-bar">
+                <div class="deck-title-group">
+                    <span class="deck-title">Signal Path &amp; Hardware Topology</span>
+                    <span class="deck-badge" id="deck-overall-status">SYSTEM OPERATIONAL</span>
+                </div>
+                <div class="deck-controls">
+                    <span class="deck-ports-label" id="deck-ports-summary">COM Ports: Scanning...</span>
+                    <button class="btn-deck-scan" id="btn-scan-ports" title="Refresh hardware serial ports">Re-scan</button>
+                </div>
+            </div>
+
+            <div class="deck-nodes-wrapper">
+                <div class="hw-node hw-node-tx" id="hw-node-tx">
+                    <div class="hw-node-header">
+                        <div class="hw-node-meta">
+                            <span class="hw-role-tag tag-tx">Acquisition</span>
+                            <h3 class="hw-node-title" id="tx-card-device">Raspberry Pi Pico W</h3>
                         </div>
+                        <span class="hw-status-pill pill-simulated" id="tx-card-pill">
+                            <span class="badge-dot dot-simulated" id="tx-card-dot"></span>
+                            <span id="tx-card-status">SIMULATED</span>
+                        </span>
                     </div>
-                    
-                    <!-- Scope View Mode Selector -->
-                    <div class="scope-mode-tabs">
-                        <button class="tab-btn active" data-mode="time" id="tab-time">TIME DOMAIN</button>
-                        <button class="tab-btn" data-mode="spectrum" id="tab-spectrum">FFT SPECTRUM</button>
-                        <button class="tab-btn" data-mode="dual" id="tab-dual">DUAL VIEW</button>
-                        <button class="btn-sm" id="btn-pause-scope" title="Freeze oscilloscope (Hotkey: P)">PAUSE</button>
+                    <div class="hw-node-props">
+                        <div class="hw-prop-row"><span class="prop-key">Sensor</span><span class="prop-val" id="tx-card-sensor">EMG Sensor V3.0</span></div>
+                        <div class="hw-prop-row"><span class="prop-key">Interface</span><span class="prop-val val-accent" id="tx-card-interface">Serial COM6 @ 115200</span></div>
+                        <div class="hw-prop-row"><span class="prop-key">Sampling</span><span class="prop-val" id="tx-card-sampling">500 Hz Target • ADC</span></div>
+                        <div class="hw-prop-row"><span class="prop-key">Health</span><span class="prop-val val-good" id="tx-card-health">SNR 24.5 dB</span></div>
                     </div>
                 </div>
 
-                <!-- Canvas Visualizer Screen -->
+                <div class="hw-connector" id="conn-tx-core">
+                    <div class="connector-line"><span class="connector-pulse"></span><span class="connector-arrow"></span></div>
+                    <span class="connector-label">Serial / UDP</span>
+                </div>
+
+                <div class="hw-node hw-node-core" id="hw-node-core">
+                    <div class="hw-node-header">
+                        <div class="hw-node-meta">
+                            <span class="hw-role-tag tag-core">Processing</span>
+                            <h3 class="hw-node-title">DSP &amp; Vision Fusion Core</h3>
+                        </div>
+                        <span class="hw-status-pill pill-online" id="core-card-pill">
+                            <span class="badge-dot dot-online"></span>
+                            <span>ACTIVE</span>
+                        </span>
+                    </div>
+                    <div class="hw-node-props">
+                        <div class="hw-prop-row"><span class="prop-key">Filter</span><span class="prop-val">Butterworth 20–450 Hz</span></div>
+                        <div class="hw-prop-row"><span class="prop-key">Models</span><span class="prop-val val-accent">MLP + MediaPipe 21pt</span></div>
+                        <div class="hw-prop-row"><span class="prop-key">Latency</span><span class="prop-val val-good" id="core-card-latency">&lt; 1.4 ms pipeline</span></div>
+                        <div class="hw-prop-row"><span class="prop-key">Interlocks</span><span class="prop-val">Confidence + E-Stop</span></div>
+                    </div>
+                </div>
+
+                <div class="hw-connector" id="conn-core-rx">
+                    <div class="connector-line"><span class="connector-pulse"></span><span class="connector-arrow"></span></div>
+                    <span class="connector-label">UDP:8888 CRC-16</span>
+                </div>
+
+                <div class="hw-node hw-node-rx" id="hw-node-rx">
+                    <div class="hw-node-header">
+                        <div class="hw-node-meta">
+                            <span class="hw-role-tag tag-rx">Actuation</span>
+                            <h3 class="hw-node-title" id="rx-card-device">ESP32 DevKit V1</h3>
+                        </div>
+                        <span class="hw-status-pill pill-simulated" id="rx-card-pill">
+                            <span class="badge-dot dot-simulated" id="rx-card-dot"></span>
+                            <span id="rx-card-status">ARMED</span>
+                        </span>
+                    </div>
+                    <div class="hw-node-props">
+                        <div class="hw-prop-row"><span class="prop-key">Actuator</span><span class="prop-val" id="rx-card-motor">5-Finger Servo Hand</span></div>
+                        <div class="hw-prop-row"><span class="prop-key">Link</span><span class="prop-val val-accent" id="rx-card-interface">UDP 172.20.10.2:8888</span></div>
+                        <div class="hw-prop-row"><span class="prop-key">PWM</span><span class="prop-val" id="rx-card-pwm">GPIO 18 • 50 Hz</span></div>
+                        <div class="hw-prop-row"><span class="prop-key">Watchdog</span><span class="prop-val val-good" id="rx-card-watchdog">ARMED (500 ms)</span></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Clinical Workstation Grid -->
+        <main class="dashboard-grid-v2">
+            <!-- Panel 1: Vision & Hand Tracking -->
+            <section class="grid-card camera-panel" id="camera-panel" style="grid-area: camera;">
+                <div class="card-header">
+                    <div class="card-title-group">
+                        <span class="card-icon-box">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                        </span>
+                        <div>
+                            <h2>Vision &amp; Hand Tracking</h2>
+                            <span class="card-caption">MediaPipe 21-point skeletal landmark recognition</span>
+                        </div>
+                    </div>
+                    <div class="camera-controls">
+                        <button class="btn-sm btn-cam-start" id="btn-start-camera" title="Start webcam tracking (Hotkey: C)">Start Camera</button>
+                        <button class="btn-sm btn-cam-stop" id="btn-stop-camera" disabled title="Stop webcam and release stream">Stop</button>
+                    </div>
+                </div>
+
+                <!-- Live Camera Feed + Landmark Canvas -->
+                <div class="camera-feed-wrapper">
+                    <video id="camera-video" autoplay playsinline muted></video>
+                    <canvas id="camera-canvas" class="camera-overlay-canvas"></canvas>
+                    <div class="camera-scan-beam" aria-hidden="true"></div>
+                    <div class="camera-reticles" aria-hidden="true">
+                        <span class="reticle-tl"></span>
+                        <span class="reticle-tr"></span>
+                        <span class="reticle-bl"></span>
+                        <span class="reticle-br"></span>
+                    </div>
+                    <div class="camera-hud-badges">
+                        <span class="cam-hud-pill" id="camera-hud-handedness">HAND: —</span>
+                        <span class="cam-hud-pill" id="camera-stability-badge">STABILITY: 0/8</span>
+                    </div>
+                    <div class="camera-status-overlay" id="camera-status-overlay">
+                        <div class="cam-overlay-content">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.65"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                            <span class="cam-overlay-title">Camera Standby</span>
+                            <span class="cam-overlay-desc">Select <strong>Start Camera</strong> or press <code>C</code> to initialize webcam hand tracking.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recognized Gesture & Confidence -->
+                <div class="camera-gesture-result">
+                    <div class="camera-gesture-badge" id="camera-gesture-badge">
+                        <span class="gesture-icon-box" id="camera-gesture-icon"></span>
+                        <div class="gesture-text-block">
+                            <span class="gesture-label-small">Detected Gesture</span>
+                            <span class="gesture-name" id="camera-gesture-name">NO HAND</span>
+                            <span class="cam-cmd-sub" id="camera-gesture-cmd-hint">Mapped Action: NONE (Safe Neutral)</span>
+                        </div>
+                        <span class="gesture-safe-pill" id="camera-gate-pill">STANDBY</span>
+                    </div>
+
+                    <div class="confidence-container">
+                        <div class="confidence-header">
+                            <span>Recognition Confidence</span>
+                            <span class="confidence-pct" id="camera-confidence-val">0%</span>
+                        </div>
+                        <div class="confidence-track">
+                            <div class="confidence-fill" id="camera-confidence-fill" style="width: 0%;"></div>
+                            <div class="threshold-marker" id="camera-threshold-marker" style="left: 65%;" title="Minimum Confidence Gate (65%)"></div>
+                        </div>
+                        <div class="threshold-legend">
+                            <span>0%</span>
+                            <span class="gate-label" id="camera-gate-label">Gate 65%</span>
+                            <span>100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Hairline Camera Telemetry Strip -->
+                <div class="clinical-matrix camera-metrics-grid">
+                    <div class="matrix-cell-item">
+                        <span class="stat-label">Camera Status</span>
+                        <span class="stat-value cam-metric-row">
+                            <span class="badge-dot dot-offline" id="camera-status-dot"></span>
+                            <span id="camera-status-text">INACTIVE</span>
+                        </span>
+                    </div>
+                    <div class="matrix-cell-item">
+                        <span class="stat-label">Hand Tracking</span>
+                        <span class="stat-value" id="camera-hand-detected">NO HAND</span>
+                    </div>
+                    <div class="matrix-cell-item">
+                        <span class="stat-label">Processing Rate</span>
+                        <span class="stat-value" id="camera-fps">0 <small>fps</small></span>
+                    </div>
+                </div>
+
+                <!-- Compact Gesture Command Mapping Legend -->
+                <div class="supported-gestures-strip" title="Supported hand gestures mapped to hardware actuator commands">
+                    <span class="gesture-chip">Open → OPEN</span>
+                    <span class="gesture-chip">Fist → GRASP</span>
+                    <span class="gesture-chip">Pinch → CLOSE</span>
+                    <span class="gesture-chip">Point → CLOSE</span>
+                    <span class="gesture-chip">Peace → RELAX</span>
+                    <span class="gesture-chip">Thumbs Up → RELAX</span>
+                    <span class="gesture-chip">OK → RELAX</span>
+                </div>
+            </section>
+
+            <!-- Panel 2: EMG Signal Monitoring & Spectral Analyzer -->
+            <section class="grid-card oscilloscope-card" id="emg-panel" style="grid-area: emg;">
+                <div class="card-header">
+                    <div class="card-title-group">
+                        <span class="card-icon-box">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+                        </span>
+                        <div>
+                            <h2>EMG Signal &amp; Spectral Analysis</h2>
+                            <span class="card-caption" id="emg-waveform-caption">Target 500 Hz • Butterworth IIR 20–450 Hz • FFT PSD</span>
+                        </div>
+                    </div>
+
+                    <div class="scope-mode-tabs">
+                        <button class="tab-btn active" data-mode="time" id="tab-time">Time</button>
+                        <button class="tab-btn" data-mode="spectrum" id="tab-spectrum">FFT</button>
+                        <button class="tab-btn" data-mode="dual" id="tab-dual">Dual</button>
+                        <button class="btn-sm" id="btn-pause-scope" title="Freeze oscilloscope (Hotkey: P)">Pause</button>
+                    </div>
+                </div>
+
+                <!-- Clinical Oscilloscope Screen -->
                 <div class="canvas-wrapper">
                     <canvas id="emg-canvas" width="840" height="280"></canvas>
                     <div class="grid-overlay"></div>
                     <div class="screen-scanlines" id="screen-scanlines"></div>
-                    
-                    <!-- On-Screen HUD Overlays -->
+
                     <div class="hud-top-left">
-                        <span class="hud-label">PEAK V:</span> <span class="hud-val" id="hud-peak-v">±0.45 V</span>
-                        <span class="hud-sep">|</span>
-                        <span class="hud-label">MEDIAN FREQ:</span> <span class="hud-val" id="hud-mdf">115.0 Hz</span>
+                        <span class="hud-label">PEAK</span> <span class="hud-val" id="hud-peak-v">±0.00 V</span>
+                        <span class="hud-sep">•</span>
+                        <span class="hud-label">MDF</span> <span class="hud-val" id="hud-mdf">— Hz</span>
                     </div>
                     <div class="hud-top-right">
-                        <span class="legend-pill raw-pill"><span class="pill-dot raw-dot"></span>Raw Signal</span>
-                        <span class="legend-pill filt-pill"><span class="pill-dot filt-dot"></span>Bandpass Filtered</span>
-                        <span class="legend-pill spec-pill" id="legend-spec" style="display:none;"><span class="pill-dot spec-dot"></span>Power Density</span>
+                        <span class="legend-pill raw-pill"><span class="pill-dot raw-dot"></span>Raw</span>
+                        <span class="legend-pill filt-pill"><span class="pill-dot filt-dot"></span>Filtered</span>
+                        <span class="legend-pill spec-pill" id="legend-spec"><span class="pill-dot spec-dot"></span>PSD</span>
                     </div>
                 </div>
 
-                <!-- 6 Clinical Time-Domain Feature Metrics -->
+                <!-- Clinical Readout Matrix (Amplitude vs Frequency Separated) -->
                 <div class="features-section-header">
-                    <span class="section-title">TIME-DOMAIN FEATURE EXTRACTION MATRIX (6 CHANNELS)</span>
-                    <span class="section-subtitle">Real-Time Feature Space Input to Deep MLP Layer 1</span>
+                    <span class="section-title">Signal Analytics (Amplitude &amp; Frequency Separated)</span>
+                    <button class="btn-mini-reset" id="btn-reset-emg-stats" title="Reset Min/Max/Avg statistics">Reset Stats</button>
                 </div>
 
-                <div class="features-grid">
-                    <div class="feature-item" title="Root Mean Square: primary signal energy metric">
+                <div class="clinical-matrix emg-enhanced-metrics">
+                    <div class="matrix-cell-item" title="Current Root-Mean-Square EMG amplitude in Volts">
+                        <span class="stat-label">Amplitude (RMS)</span>
+                        <span class="stat-value val-cobalt" id="emg-live-amplitude">0.0000 V</span>
+                        <span class="feat-hint" id="emg-peak-amplitude">Peak: 0.0000 V</span>
+                    </div>
+                    <div class="matrix-cell-item" title="Dominant frequency computed via Hann-windowed FFT PSD">
+                        <span class="stat-label">FFT Frequency</span>
+                        <span class="stat-value val-cobalt" id="emg-dominant-freq">— Hz</span>
+                        <span class="feat-hint" id="emg-freq-method">Awaiting FFT window</span>
+                    </div>
+                    <div class="matrix-cell-item" title="Measured sample rate vs 500 Hz target">
+                        <span class="stat-label">Sampling Rate</span>
+                        <span class="stat-value" id="emg-sampling-rate">0 Hz</span>
+                        <span class="feat-hint" id="emg-target-rate">Target: 500 Hz</span>
+                    </div>
+                    <div class="matrix-cell-item" title="Muscle contraction activation status">
+                        <span class="stat-label">Muscle Status</span>
+                        <span class="stat-value cam-metric-row">
+                            <span class="badge-dot dot-simulated" id="emg-muscle-status-dot"></span>
+                            <span id="emg-muscle-status-text">RESTING</span>
+                        </span>
+                        <span class="feat-hint" id="emg-activation-thresh-label">Gate: ≥ 0.10 V</span>
+                    </div>
+
+                    <div class="matrix-cell-item emg-stat-wide" title="Normalized signal intensity indicator">
                         <div class="feat-top">
-                            <span class="feature-label">RMS AMPLITUDE</span>
+                            <span class="stat-label">Signal Intensity</span>
+                            <span class="stat-value" id="emg-signal-intensity-pct">0%</span>
+                        </div>
+                        <div class="meter-bar" style="height: 5px; margin-top: 4px;">
+                            <div class="meter-fill meter-primary" id="emg-signal-intensity-fill" style="width: 0%;"></div>
+                        </div>
+                    </div>
+                    <div class="matrix-cell-item">
+                        <span class="stat-label">Min</span>
+                        <span class="stat-value" id="emg-min-val">0.0000 V</span>
+                    </div>
+                    <div class="matrix-cell-item">
+                        <span class="stat-label">Max</span>
+                        <span class="stat-value" id="emg-max-val">0.0000 V</span>
+                    </div>
+
+                    <div class="matrix-cell-item">
+                        <span class="stat-label">Average</span>
+                        <span class="stat-value" id="emg-avg-val">0.0000 V</span>
+                    </div>
+                    <div class="matrix-cell-item emg-stat-wide">
+                        <span class="stat-label">Acquisition Source</span>
+                        <span class="stat-value" id="emg-source-label">DEMO</span>
+                    </div>
+                    <div class="matrix-cell-item">
+                        <span class="stat-label">Median Freq (MDF)</span>
+                        <span class="stat-value" id="emg-median-freq-val">— Hz</span>
+                    </div>
+                </div>
+
+                <!-- 6-Channel Time-Domain Features -->
+                <div class="features-section-header">
+                    <span class="section-title">Time-Domain Feature Vector (MLP Input)</span>
+                    <span class="section-subtitle">6 Channels</span>
+                </div>
+
+                <div class="clinical-matrix features-grid">
+                    <div class="matrix-cell-item">
+                        <div class="feat-top">
+                            <span class="feature-label">RMS</span>
                             <span class="feature-value" id="feat-rms">0.0000</span>
                         </div>
-                        <div class="meter-bar"><div class="meter-fill meter-rms" id="meter-rms" style="width: 0%"></div></div>
-                        <span class="feat-hint">Energy / Force Level</span>
+                        <div class="meter-bar"><div class="meter-fill meter-primary" id="meter-rms"></div></div>
                     </div>
-                    <div class="feature-item" title="Mean Absolute Value: average contraction strength">
+                    <div class="matrix-cell-item">
                         <div class="feat-top">
-                            <span class="feature-label">MEAN ABS VAL (MAV)</span>
+                            <span class="feature-label">MAV</span>
                             <span class="feature-value" id="feat-mav">0.0000</span>
                         </div>
-                        <div class="meter-bar"><div class="meter-fill meter-mav" id="meter-mav" style="width: 0%"></div></div>
-                        <span class="feat-hint">Signal Magnitude</span>
+                        <div class="meter-bar"><div class="meter-fill meter-emerald" id="meter-mav"></div></div>
                     </div>
-                    <div class="feature-item" title="Variance: measure of signal power dispersion">
+                    <div class="matrix-cell-item">
                         <div class="feat-top">
-                            <span class="feature-label">VARIANCE (VAR)</span>
+                            <span class="feature-label">VAR</span>
                             <span class="feature-value" id="feat-var">0.000000</span>
                         </div>
-                        <div class="meter-bar"><div class="meter-fill meter-var" id="meter-var" style="width: 0%"></div></div>
-                        <span class="feat-hint">Power Dispersion</span>
+                        <div class="meter-bar"><div class="meter-fill meter-primary" id="meter-var"></div></div>
                     </div>
-                    <div class="feature-item" title="Waveform Length: cumulative signal complexity">
+                    <div class="matrix-cell-item">
                         <div class="feat-top">
-                            <span class="feature-label">WAVEFORM LEN (WL)</span>
+                            <span class="feature-label">WL</span>
                             <span class="feature-value" id="feat-wl">0.0000</span>
                         </div>
-                        <div class="meter-bar"><div class="meter-fill meter-wl" id="meter-wl" style="width: 0%"></div></div>
-                        <span class="feat-hint">Cumulative Excursion</span>
+                        <div class="meter-bar"><div class="meter-fill meter-primary" id="meter-wl"></div></div>
                     </div>
-                    <div class="feature-item" title="Zero Crossings: signal frequency indicator">
+                    <div class="matrix-cell-item">
                         <div class="feat-top">
-                            <span class="feature-label">ZERO CROSSINGS (ZC)</span>
+                            <span class="feature-label">ZC</span>
                             <span class="feature-value" id="feat-zc">0</span>
                         </div>
-                        <div class="meter-bar"><div class="meter-fill meter-zc" id="meter-zc" style="width: 0%"></div></div>
-                        <span class="feat-hint">Frequency Density</span>
+                        <div class="meter-bar"><div class="meter-fill meter-emerald" id="meter-zc"></div></div>
                     </div>
-                    <div class="feature-item" title="Slope Sign Changes: frequency indicator with deadband">
+                    <div class="matrix-cell-item">
                         <div class="feat-top">
-                            <span class="feature-label">SLOPE SIGN CHG (SSC)</span>
+                            <span class="feature-label">SSC</span>
                             <span class="feature-value" id="feat-ssc">0</span>
                         </div>
-                        <div class="meter-bar"><div class="meter-fill meter-ssc" id="meter-ssc" style="width: 0%"></div></div>
-                        <span class="feat-hint">Slope Inflections</span>
+                        <div class="meter-bar"><div class="meter-fill meter-emerald" id="meter-ssc"></div></div>
                     </div>
                 </div>
             </section>
 
-            <!-- Right Column Stack: AI Decision & Bionic Prosthetic Hand -->
-            <div class="right-column-stack">
-                <!-- AI Inference & Multi-Class Softmax Probability Card -->
-                <section class="grid-card gesture-card">
-                    <div class="card-header">
-                        <div class="card-title-group">
-                            <span class="card-icon">🧠</span>
-                            <div>
-                                <h2>Deep Learning Gesture Classification</h2>
-                                <span class="card-caption">Multi-Layer Perceptron (6 → 16 → 12 → 4) • Softmax Gated</span>
-                            </div>
+            <!-- Panel 3: Command Recognition & Multi-Modal Fusion -->
+            <section class="grid-card command-panel" id="command-panel" style="grid-area: command;">
+                <div class="card-header">
+                    <div class="card-title-group">
+                        <span class="card-icon-box">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+                        </span>
+                        <div>
+                            <h2>Command Fusion &amp; Safety Gate</h2>
+                            <span class="card-caption">Multi-modal decision arbiter &amp; hardware dispatch</span>
                         </div>
-                        <span class="tag-live" id="stream-tag">SIMULATED</span>
                     </div>
+                    <span class="tag-live" id="fusion-mode-badge">COMBINED</span>
+                </div>
 
-                    <!-- Active Detected Gesture Card -->
-                    <div class="gesture-display">
-                        <div class="gesture-badge" id="gesture-badge">
-                            <span class="gesture-icon" id="gesture-icon">✋</span>
-                            <div class="gesture-text-block">
-                                <span class="gesture-label-small">CURRENT COMMAND</span>
-                                <span class="gesture-name" id="gesture-name">RELAX</span>
-                            </div>
-                            <span class="gesture-safe-pill" id="gesture-safe-pill">CONFIDENCE PASS</span>
-                        </div>
-
-                        <!-- Overall Confidence Meter -->
-                        <div class="confidence-container">
-                            <div class="confidence-header">
-                                <span>Argmax Confidence</span>
-                                <span class="confidence-pct" id="conf-pct">95%</span>
-                            </div>
-                            <div class="confidence-track">
-                                <div class="confidence-fill" id="conf-fill" style="width: 95%;"></div>
-                                <div class="threshold-marker" title="Safety Gate Threshold (60%)" style="left: 60%;"></div>
-                            </div>
-                            <div class="threshold-legend">
-                                <span>0%</span>
-                                <span class="gate-label">Fail-Safe Gate (60%)</span>
-                                <span>100%</span>
+                <div class="command-flow">
+                    <div class="command-inputs-grid">
+                        <div class="cmd-source-badge cmd-source-camera">
+                            <span class="gesture-icon-box sm" id="cmd-camera-gesture-icon"></span>
+                            <div class="cmd-source-info">
+                                <span class="cmd-source-label">Vision Input</span>
+                                <span class="cmd-source-value" id="cmd-camera-gesture-text">NO HAND</span>
+                                <span class="cmd-source-meta" id="cmd-camera-meta">0% conf • Inactive</span>
                             </div>
                         </div>
 
-                        <!-- Multi-Class Softmax Probability Spectrum -->
-                        <div class="softmax-section">
-                            <span class="softmax-header">SOFTMAX OUTPUT PROBABILITY DISTRIBUTION</span>
-                            <div class="softmax-list">
-                                <div class="softmax-item" id="sm-item-relax">
-                                    <div class="sm-meta">
-                                        <span class="sm-name">Class 1: RELAX</span>
-                                        <span class="sm-pct" id="sm-val-relax">95.0%</span>
-                                    </div>
-                                    <div class="sm-track"><div class="sm-fill" id="sm-fill-relax" style="width: 95%"></div></div>
-                                </div>
-                                <div class="softmax-item" id="sm-item-grasp">
-                                    <div class="sm-meta">
-                                        <span class="sm-name">Class 2: GRASP</span>
-                                        <span class="sm-pct" id="sm-val-grasp">2.5%</span>
-                                    </div>
-                                    <div class="sm-track"><div class="sm-fill" id="sm-fill-grasp" style="width: 2.5%"></div></div>
-                                </div>
-                                <div class="softmax-item" id="sm-item-open">
-                                    <div class="sm-meta">
-                                        <span class="sm-name">Class 3: OPEN</span>
-                                        <span class="sm-pct" id="sm-val-open">1.5%</span>
-                                    </div>
-                                    <div class="sm-track"><div class="sm-fill" id="sm-fill-open" style="width: 1.5%"></div></div>
-                                </div>
-                                <div class="softmax-item" id="sm-item-close">
-                                    <div class="sm-meta">
-                                        <span class="sm-name">Class 4: CLOSE</span>
-                                        <span class="sm-pct" id="sm-val-close">1.0%</span>
-                                    </div>
-                                    <div class="sm-track"><div class="sm-fill" id="sm-fill-close" style="width: 1.0%"></div></div>
-                                </div>
+                        <div class="cmd-source-badge cmd-source-emg">
+                            <span class="gesture-icon-box sm" id="cmd-emg-status-icon"></span>
+                            <div class="cmd-source-info">
+                                <span class="cmd-source-label">EMG Input</span>
+                                <span class="cmd-source-value" id="cmd-emg-status-text">NONE (RESTING)</span>
+                                <span class="cmd-source-meta" id="cmd-emg-meta">0.000 V • 0% conf</span>
                             </div>
                         </div>
                     </div>
-                </section>
 
-                <!-- Actuator Servo Gauge & Articulated Bionic Hand -->
-                <section class="grid-card actuator-card">
-                    <div class="card-header">
-                        <div class="card-title-group">
-                            <span class="card-icon">⚙️</span>
-                            <div>
-                                <h2>Bionic Actuator & Servo Articulation</h2>
-                                <span class="card-caption">ESP32 GPIO 18 PWM • 50 Hz Servomotor</span>
+                    <div class="command-fusion-result">
+                        <div class="fusion-badge" id="cmd-fusion-badge">
+                            <span class="gesture-icon-box lg" id="cmd-final-icon"></span>
+                            <div class="fusion-text-col">
+                                <span class="cmd-source-label">Final Output Command</span>
+                                <span class="fusion-command-name" id="cmd-final-command">NONE</span>
+                                <span class="fusion-source-sub" id="cmd-final-source">Safe Startup State • 90° Neutral</span>
                             </div>
+                            <span class="cmd-execution-pill" id="cmd-execution-pill">
+                                <span class="badge-dot dot-simulated" id="cmd-execution-dot"></span>
+                                <span id="cmd-execution-text">SAFE HOLD</span>
+                            </span>
                         </div>
-                        <span class="angle-badge"><span id="servo-angle-display">90</span>°</span>
+                        <div class="cmd-blocked-note" id="cmd-blocked-reason" style="display: none;"></div>
+                    </div>
+                </div>
+
+                <!-- Recessed Configuration Well -->
+                <div class="fusion-config-box">
+                    <div class="features-section-header">
+                        <span class="section-title">Fusion &amp; Safety Parameters</span>
                     </div>
 
-                    <div class="actuator-body">
-                        <!-- Custom Animated Precision SVG Gauge -->
-                        <div class="gauge-wrapper">
-                            <svg class="servo-gauge-svg" viewBox="0 0 200 120">
-                                <defs>
-                                    <linearGradient id="gauge-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                                        <stop offset="0%" stop-color="#00f2fe" />
-                                        <stop offset="50%" stop-color="#38bdf8" />
-                                        <stop offset="100%" stop-color="#34d399" />
-                                    </linearGradient>
-                                    <filter id="gauge-glow">
-                                        <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
-                                        <feMerge>
-                                            <feMergeNode in="coloredBlur"/>
-                                            <feMergeNode in="SourceGraphic"/>
-                                        </feMerge>
-                                    </filter>
-                                </defs>
-                                <!-- Gauge Track -->
-                                <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="12" stroke-linecap="round" />
-                                <!-- Active Arc -->
-                                <path id="gauge-active-arc" d="M 20 100 A 80 80 0 0 1 100 20" fill="none" stroke="url(#gauge-grad)" stroke-width="12" stroke-linecap="round" filter="url(#gauge-glow)" />
-                                <!-- Tick marks -->
-                                <line x1="20" y1="100" x2="30" y2="100" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
-                                <line x1="100" y1="20" x2="100" y2="30" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
-                                <line x1="180" y1="100" x2="170" y2="100" stroke="rgba(255,255,255,0.3)" stroke-width="2"/>
-                                <!-- Needle -->
-                                <line id="gauge-needle" x1="100" y1="100" x2="100" y2="28" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
-                                <circle cx="100" cy="100" r="8" fill="#38bdf8" />
-                                <circle cx="100" cy="100" r="4" fill="#ffffff" />
+                    <div class="fusion-controls-grid">
+                        <div class="fusion-control-item fusion-control-full">
+                            <label class="stat-label" for="fusion-policy-select">Fusion Policy</label>
+                            <select id="fusion-policy-select" class="fusion-select">
+                                <option value="emg_gate_camera">EMG Activation Gate + Camera Gesture (Recommended)</option>
+                                <option value="consensus">Strict Consensus (Camera == EMG)</option>
+                                <option value="weighted">Weighted Confidence Score (Camera + EMG)</option>
+                                <option value="camera_priority">Camera Priority (EMG Fallback)</option>
+                                <option value="emg_priority">EMG Priority (Camera Fallback)</option>
+                            </select>
+                        </div>
+
+                        <div class="fusion-control-item">
+                            <div class="feat-top">
+                                <label class="stat-label" for="slider-emg-thresh">EMG Activation Gate</label>
+                                <span class="prop-val val-cobalt" id="val-emg-thresh">0.10 V</span>
+                            </div>
+                            <input type="range" id="slider-emg-thresh" min="0.02" max="0.60" step="0.02" value="0.10" class="fusion-slider">
+                        </div>
+
+                        <div class="fusion-control-item">
+                            <div class="feat-top">
+                                <label class="stat-label" for="slider-cam-conf">Camera Min Confidence</label>
+                                <span class="prop-val val-cobalt" id="val-cam-conf">65%</span>
+                            </div>
+                            <input type="range" id="slider-cam-conf" min="40" max="95" step="5" value="65" class="fusion-slider">
+                        </div>
+
+                        <div class="fusion-control-item">
+                            <div class="feat-top">
+                                <label class="stat-label" for="slider-hold-frames">Stability Window</label>
+                                <span class="prop-val val-cobalt" id="val-hold-frames">8 frames</span>
+                            </div>
+                            <input type="range" id="slider-hold-frames" min="3" max="20" step="1" value="8" class="fusion-slider">
+                        </div>
+
+                        <div class="fusion-control-item">
+                            <div class="feat-top">
+                                <label class="stat-label" for="slider-track-timeout">Tracking Timeout</label>
+                                <span class="prop-val val-cobalt" id="val-track-timeout">1500 ms</span>
+                            </div>
+                            <input type="range" id="slider-track-timeout" min="500" max="5000" step="250" value="1500" class="fusion-slider">
+                        </div>
+
+                        <div class="fusion-control-item fusion-control-full hardware-target-row">
+                            <span class="stat-label">ESP32 UDP Target</span>
+                            <div class="target-input-group">
+                                <input type="text" id="input-esp32-ip" class="target-input" value="172.20.10.2" aria-label="ESP32 IP">
+                                <span>:</span>
+                                <input type="number" id="input-esp32-port" class="target-input target-port" value="8888" min="1" max="65535" aria-label="ESP32 Port">
+                                <button class="btn-sm" id="btn-apply-target">Apply</button>
+                            </div>
+                            <span class="tx-counter-pill" id="cmd-tx-counter">TX: 0 pkts</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Panel 4: Neural Classifier -->
+            <section class="grid-card gesture-card" style="grid-area: classifier;">
+                <div class="card-header">
+                    <div class="card-title-group">
+                        <span class="card-icon-box">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="20" y1="9" x2="23" y2="9"/><line x1="20" y1="14" x2="23" y2="14"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="1" y1="14" x2="4" y2="14"/></svg>
+                        </span>
+                        <div>
+                            <h2>Neural Classifier</h2>
+                            <span class="card-caption">Deep MLP (6→16→12→4) Softmax</span>
+                        </div>
+                    </div>
+                    <span class="tag-live" id="stream-tag">SAFE IDLE</span>
+                </div>
+
+                <div class="gesture-display">
+                    <div class="gesture-badge gesture-NONE" id="gesture-badge">
+                        <span class="gesture-icon-box" id="gesture-icon"></span>
+                        <div class="gesture-text-block">
+                            <span class="gesture-label-small">EMG Classification</span>
+                            <span class="gesture-name" id="gesture-name">NONE</span>
+                        </div>
+                        <span class="gesture-safe-pill" id="gesture-safe-pill">SAFE IDLE</span>
+                    </div>
+
+                    <div class="confidence-container">
+                        <div class="confidence-header">
+                            <span>Argmax Confidence</span>
+                            <span class="confidence-pct" id="conf-pct">0%</span>
+                        </div>
+                        <div class="confidence-track">
+                            <div class="confidence-fill" id="conf-fill" style="width: 0%;"></div>
+                            <div class="threshold-marker" title="Safety Gate Threshold (60%)"></div>
+                        </div>
+                        <div class="threshold-legend">
+                            <span>0%</span>
+                            <span class="gate-label">Gate 60%</span>
+                            <span>100%</span>
+                        </div>
+                    </div>
+
+                    <div class="softmax-section">
+                        <span class="softmax-header">Class Probability Distribution</span>
+                        <div class="softmax-list">
+                            <div class="softmax-item" id="sm-item-relax">
+                                <div class="sm-meta"><span class="sm-name">RELAX</span><span class="sm-pct" id="sm-val-relax">25.0%</span></div>
+                                <div class="sm-track"><div class="sm-fill" id="sm-fill-relax" style="width: 25%;"></div></div>
+                            </div>
+                            <div class="softmax-item" id="sm-item-grasp">
+                                <div class="sm-meta"><span class="sm-name">GRASP</span><span class="sm-pct" id="sm-val-grasp">25.0%</span></div>
+                                <div class="sm-track"><div class="sm-fill" id="sm-fill-grasp" style="width: 25%;"></div></div>
+                            </div>
+                            <div class="softmax-item" id="sm-item-open">
+                                <div class="sm-meta"><span class="sm-name">OPEN</span><span class="sm-pct" id="sm-val-open">25.0%</span></div>
+                                <div class="sm-track"><div class="sm-fill" id="sm-fill-open" style="width: 25%;"></div></div>
+                            </div>
+                            <div class="softmax-item" id="sm-item-close">
+                                <div class="sm-meta"><span class="sm-name">CLOSE</span><span class="sm-pct" id="sm-val-close">25.0%</span></div>
+                                <div class="sm-track"><div class="sm-fill" id="sm-fill-close" style="width: 25%;"></div></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Panel 5: Prosthetic Servo Actuator -->
+            <section class="grid-card actuator-card" style="grid-area: actuator;">
+                <div class="card-header">
+                    <div class="card-title-group">
+                        <span class="card-icon-box">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        </span>
+                        <div>
+                            <h2>Prosthetic Actuator</h2>
+                            <span class="card-caption">GPIO 18 • 50 Hz PWM</span>
+                        </div>
+                    </div>
+                    <span class="angle-badge"><span id="servo-angle-display">90</span>°</span>
+                </div>
+
+                <div class="actuator-body-vertical">
+                    <!-- Minimal Precision Servo Dial -->
+                    <div class="gauge-wrapper">
+                        <svg class="servo-gauge-svg" viewBox="0 0 200 115">
+                            <path d="M 24 98 A 76 76 0 0 1 176 98" fill="none" stroke="#E2E8F0" stroke-width="10" stroke-linecap="round" />
+                            <path id="gauge-active-arc" d="M 24 98 A 76 76 0 0 1 176 98" fill="none" stroke="#2563EB" stroke-width="10" stroke-linecap="round" stroke-dasharray="238.76" stroke-dashoffset="119.38" />
+                            <line x1="24" y1="98" x2="34" y2="98" stroke="#94A3B8" stroke-width="1.5"/>
+                            <line x1="100" y1="22" x2="100" y2="32" stroke="#94A3B8" stroke-width="1.5"/>
+                            <line x1="176" y1="98" x2="166" y2="98" stroke="#94A3B8" stroke-width="1.5"/>
+                            <line id="gauge-needle" x1="100" y1="98" x2="100" y2="32" stroke="#0F172A" stroke-width="2.5" stroke-linecap="round" />
+                            <circle cx="100" cy="98" r="6" fill="#2563EB" />
+                            <circle cx="100" cy="98" r="2.5" fill="#FFFFFF" />
+                        </svg>
+                        <div class="gauge-labels">
+                            <span>0° Grasp</span>
+                            <span>90° Neutral</span>
+                            <span>180° Open</span>
+                        </div>
+                    </div>
+
+                    <!-- Articulated Clinical Vector Prosthetic Hand -->
+                    <div class="hand-state-visualizer">
+                        <div class="bionic-hand" id="bionic-hand">
+                            <svg class="vector-hand-svg" viewBox="0 0 180 150" aria-label="Prosthetic Hand Articulation">
+                                <!-- Wrist & Palm Chassis -->
+                                <rect x="64" y="122" width="52" height="18" rx="4" fill="#CBD5E1" stroke="#94A3B8" stroke-width="1.5"/>
+                                <path d="M52 78 C52 68 60 62 72 62 L108 62 C120 62 128 68 128 78 L122 122 L58 122 Z" fill="#F1F5F9" stroke="#94A3B8" stroke-width="1.8"/>
+                                <circle id="palm-core" class="palm-core-svg" cx="90" cy="94" r="6" fill="#2563EB"/>
+
+                                <!-- Thumb -->
+                                <g class="svg-finger finger-thumb" id="finger-thumb">
+                                    <line x1="56" y1="96" x2="36" y2="74" stroke="#64748B" stroke-width="8" stroke-linecap="round"/>
+                                    <line x1="36" y1="74" x2="24" y2="54" stroke="#475569" stroke-width="7" stroke-linecap="round"/>
+                                    <circle cx="56" cy="96" r="3" fill="#2563EB"/>
+                                    <circle cx="36" cy="74" r="2.5" fill="#0F172A"/>
+                                </g>
+                                <!-- Index -->
+                                <g class="svg-finger finger-index" id="finger-index">
+                                    <line x1="65" y1="64" x2="62" y2="38" stroke="#64748B" stroke-width="7.5" stroke-linecap="round"/>
+                                    <line x1="62" y1="38" x2="60" y2="18" stroke="#475569" stroke-width="6.5" stroke-linecap="round"/>
+                                    <circle cx="65" cy="64" r="2.8" fill="#2563EB"/>
+                                    <circle cx="62" cy="38" r="2.3" fill="#0F172A"/>
+                                </g>
+                                <!-- Middle -->
+                                <g class="svg-finger finger-middle" id="finger-middle">
+                                    <line x1="82" y1="62" x2="82" y2="32" stroke="#64748B" stroke-width="7.5" stroke-linecap="round"/>
+                                    <line x1="82" y1="32" x2="82" y2="10" stroke="#475569" stroke-width="6.5" stroke-linecap="round"/>
+                                    <circle cx="82" cy="62" r="2.8" fill="#2563EB"/>
+                                    <circle cx="82" cy="32" r="2.3" fill="#0F172A"/>
+                                </g>
+                                <!-- Ring -->
+                                <g class="svg-finger finger-ring" id="finger-ring">
+                                    <line x1="99" y1="63" x2="101" y2="35" stroke="#64748B" stroke-width="7.5" stroke-linecap="round"/>
+                                    <line x1="101" y1="35" x2="103" y2="15" stroke="#475569" stroke-width="6.5" stroke-linecap="round"/>
+                                    <circle cx="99" cy="63" r="2.8" fill="#2563EB"/>
+                                    <circle cx="101" cy="35" r="2.3" fill="#0F172A"/>
+                                </g>
+                                <!-- Pinky -->
+                                <g class="svg-finger finger-pinky" id="finger-pinky">
+                                    <line x1="115" y1="67" x2="122" y2="44" stroke="#64748B" stroke-width="6.5" stroke-linecap="round"/>
+                                    <line x1="122" y1="44" x2="127" y2="27" stroke="#475569" stroke-width="5.5" stroke-linecap="round"/>
+                                    <circle cx="115" cy="67" r="2.6" fill="#2563EB"/>
+                                    <circle cx="122" cy="44" r="2.1" fill="#0F172A"/>
+                                </g>
                             </svg>
-
-                            <div class="gauge-labels">
-                                <span>0° GRASP</span>
-                                <span>90° NEUTRAL</span>
-                                <span>180° OPEN</span>
-                            </div>
                         </div>
+                        <span class="hand-state-text" id="hand-state-text">Neutral Safe Position (90°)</span>
+                    </div>
+                </div>
+            </section>
 
-                        <!-- Articulated Cybernetic Prosthetic Hand Graphic -->
-                        <div class="hand-state-visualizer">
-                            <div class="bionic-hand" id="bionic-hand">
-                                <!-- Palm Base -->
-                                <div class="bionic-palm">
-                                    <div class="palm-core-light" id="palm-core"></div>
-                                </div>
-                                <!-- 5 Articulating Cybernetic Fingers -->
-                                <div class="bionic-finger finger-thumb" id="finger-thumb">
-                                    <div class="joint j-base"></div>
-                                    <div class="phalanx p1"></div>
-                                    <div class="joint j-mid"></div>
-                                    <div class="phalanx p2"></div>
-                                </div>
-                                <div class="bionic-finger finger-index" id="finger-index">
-                                    <div class="joint j-base"></div>
-                                    <div class="phalanx p1"></div>
-                                    <div class="joint j-mid"></div>
-                                    <div class="phalanx p2"></div>
-                                </div>
-                                <div class="bionic-finger finger-middle" id="finger-middle">
-                                    <div class="joint j-base"></div>
-                                    <div class="phalanx p1"></div>
-                                    <div class="joint j-mid"></div>
-                                    <div class="phalanx p2"></div>
-                                </div>
-                                <div class="bionic-finger finger-ring" id="finger-ring">
-                                    <div class="joint j-base"></div>
-                                    <div class="phalanx p1"></div>
-                                    <div class="joint j-mid"></div>
-                                    <div class="phalanx p2"></div>
-                                </div>
-                                <div class="bionic-finger finger-pinky" id="finger-pinky">
-                                    <div class="joint j-base"></div>
-                                    <div class="phalanx p1"></div>
-                                    <div class="joint j-mid"></div>
-                                    <div class="phalanx p2"></div>
-                                </div>
-                            </div>
-                            <span class="hand-state-text" id="hand-state-text">Neutral Safe Position (90°)</span>
+            <!-- Panel 6: System Status Monitor -->
+            <section class="grid-card system-status-panel" id="system-panel" style="grid-area: status;">
+                <div class="card-header">
+                    <div class="card-title-group">
+                        <span class="card-icon-box">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+                        </span>
+                        <div>
+                            <h2>System Status Monitor</h2>
+                            <span class="card-caption">Subsystems health, link status, and active mode</span>
                         </div>
                     </div>
-                </section>
-            </div>
+                </div>
+                <div class="clinical-matrix system-status-grid">
+                    <div class="matrix-cell-item sys-status-item">
+                        <span class="badge-dot dot-simulated" id="sys-esp32-dot"></span>
+                        <div class="sys-status-text-col">
+                            <span class="stat-label">ESP32 Actuator</span>
+                            <span class="stat-value" id="sys-esp32-text">READY / LISTENING</span>
+                            <span class="feat-hint" id="sys-esp32-sub">UDP 172.20.10.2:8888</span>
+                        </div>
+                    </div>
+                    <div class="matrix-cell-item sys-status-item">
+                        <span class="badge-dot dot-simulated" id="sys-emg-dot"></span>
+                        <div class="sys-status-text-col">
+                            <span class="stat-label">EMG Sensor</span>
+                            <span class="stat-value" id="sys-emg-text">SYNTHETIC DEMO</span>
+                            <span class="feat-hint" id="sys-emg-sub">Pico W • EMG V3.0</span>
+                        </div>
+                    </div>
+                    <div class="matrix-cell-item sys-status-item">
+                        <span class="badge-dot dot-offline" id="sys-camera-dot"></span>
+                        <div class="sys-status-text-col">
+                            <span class="stat-label">Camera Vision</span>
+                            <span class="stat-value" id="sys-camera-text">INACTIVE</span>
+                            <span class="feat-hint" id="sys-camera-sub">Click Start Camera</span>
+                        </div>
+                    </div>
+                    <div class="matrix-cell-item sys-status-item">
+                        <span class="badge-dot dot-offline" id="sys-data-dot"></span>
+                        <div class="sys-status-text-col">
+                            <span class="stat-label">Data Stream</span>
+                            <span class="stat-value" id="sys-data-text">CONNECTING</span>
+                            <span class="feat-hint" id="sys-data-sub">WS:8081 • UDP TX: 0 pkts</span>
+                        </div>
+                    </div>
+                    <div class="matrix-cell-item sys-status-item">
+                        <span class="badge-dot dot-online" id="sys-mode-dot"></span>
+                        <div class="sys-status-text-col">
+                            <span class="stat-label">Operating Mode</span>
+                            <span class="stat-value val-cobalt" id="sys-mode-text">COMBINED FUSION</span>
+                            <span class="feat-hint" id="sys-mode-sub">EMG Gate + Camera</span>
+                        </div>
+                    </div>
+                </div>
+            </section>
         </main>
 
-        <!-- Bottom Diagnostic Strip & Manual Control Deck -->
+        <!-- Bottom Diagnostics & Manual Control Strip -->
         <footer class="dashboard-footer">
-            <!-- Telemetry Diagnostics Matrix -->
-            <div class="telemetry-bar">
-                <div class="telemetry-stat">
-                    <span class="stat-label">PACKETS RECEIVED</span>
+            <div class="clinical-matrix telemetry-bar">
+                <div class="matrix-cell-item">
+                    <span class="stat-label">Packets RX</span>
                     <span class="stat-value" id="stat-packets">0</span>
                 </div>
-                <div class="telemetry-stat">
-                    <span class="stat-label">PACKET RATE</span>
+                <div class="matrix-cell-item">
+                    <span class="stat-label">Packet Rate</span>
                     <span class="stat-value" id="stat-rate">0.0 <small>Hz</small></span>
                 </div>
-                <div class="telemetry-stat">
-                    <span class="stat-label">LAST SEQ #</span>
+                <div class="matrix-cell-item">
+                    <span class="stat-label">Last Seq #</span>
                     <span class="stat-value" id="stat-seq">0</span>
                 </div>
-                <div class="telemetry-stat">
-                    <span class="stat-label">CRC-16 INTEGRITY</span>
+                <div class="matrix-cell-item">
+                    <span class="stat-label">CRC-16 Integrity</span>
                     <span class="stat-value status-good" id="stat-crc">100% VALID</span>
                 </div>
-                <div class="telemetry-stat">
-                    <span class="stat-label">PIPELINE LATENCY</span>
+                <div class="matrix-cell-item">
+                    <span class="stat-label">Pipeline Latency</span>
                     <span class="stat-value status-accent" id="stat-latency">1.4 <small>ms</small></span>
                 </div>
-                <div class="telemetry-stat">
-                    <span class="stat-label">INFERENCE TIME</span>
+                <div class="matrix-cell-item">
+                    <span class="stat-label">Inference Time</span>
                     <span class="stat-value status-accent" id="stat-inference">7.5 <small>µs</small></span>
                 </div>
-                <div class="telemetry-stat">
-                    <span class="stat-label">WATCHDOG TIMER</span>
+                <div class="matrix-cell-item">
+                    <span class="stat-label">Watchdog Timer</span>
                     <span class="stat-value status-good" id="stat-watchdog">ARMED (500ms)</span>
                 </div>
             </div>
 
-            <!-- Manual Gesture Command Bar -->
             <div class="manual-controls">
-                <span class="control-label">MANUAL TEST INJECTION:</span>
+                <span class="control-label">Manual Command Injection</span>
                 <button class="btn-gesture" data-cmd="1" id="btn-cmd-relax" title="Hotkey: 1">
-                    <span class="hotkey">1</span> RELAX (90°)
+                    <span class="hotkey">1</span> Relax (90°)
                 </button>
                 <button class="btn-gesture" data-cmd="2" id="btn-cmd-grasp" title="Hotkey: 2">
-                    <span class="hotkey">2</span> GRASP (0°)
+                    <span class="hotkey">2</span> Grasp (0°)
                 </button>
                 <button class="btn-gesture" data-cmd="3" id="btn-cmd-open" title="Hotkey: 3">
-                    <span class="hotkey">3</span> OPEN (180°)
+                    <span class="hotkey">3</span> Open (180°)
                 </button>
                 <button class="btn-gesture" data-cmd="4" id="btn-cmd-close" title="Hotkey: 4">
-                    <span class="hotkey">4</span> CLOSE (0°)
+                    <span class="hotkey">4</span> Close (0°)
                 </button>
                 <button class="btn-gesture btn-safe" data-cmd="0" id="btn-cmd-safe" title="Hotkey: Space">
-                    <span class="hotkey">SPACE</span> SAFE STATE
+                    <span class="hotkey">Space</span> Safe State
                 </button>
             </div>
         </footer>
     </div>
 
-    <!-- Interactive Arm Training Modal -->
+    <!-- Arm Muscle Calibration Modal (Preserved) -->
     <div class="modal-backdrop" id="modal-train">
         <div class="modal-dialog">
             <div class="modal-header">
                 <div class="modal-title-group">
-                    <span class="modal-icon">🦾</span>
+                    <span class="card-icon-box">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"/></svg>
+                    </span>
                     <div>
-                        <h3>Arm Muscle Calibration & Training Suite</h3>
-                        <span>Option 2: Deep MLP Personalization for Your Specific Forearm</span>
+                        <h3>Arm Muscle Calibration &amp; Training</h3>
+                        <span>Deep MLP Personalization (6 → 16 → 12 → 4)</span>
                     </div>
                 </div>
                 <button class="modal-close-btn" id="btn-close-modal">&times;</button>
             </div>
 
             <div class="modal-body">
-                <!-- 1-Click In-Browser Calibration Hero Card -->
                 <div class="calib-card" id="calib-card">
                     <div class="calib-card-header">
                         <div>
-                            <span class="calib-tag">OPTION A • 1-CLICK LIVE IN-BROWSER CALIBRATION</span>
-                            <p class="calib-card-sub">Guides you through 4 gestures, extracts real-time features, trains the Deep MLP, and exports weights.</p>
+                            <span class="calib-tag">Option A • Live In-Browser Calibration</span>
+                            <p class="calib-card-sub">Guides you through 4 postures, extracts time-domain features, trains the MLP, and saves weights.</p>
                         </div>
-                        <button class="btn-calib-start" id="btn-start-calibration">
-                            <span class="pulse-ring"></span>
-                            ▶ START CALIBRATION
-                        </button>
+                        <button class="btn-calib-start" id="btn-start-calibration">Start Calibration</button>
                     </div>
 
-                    <!-- Active Interactive Live Phase Panel -->
-                    <div class="calib-panel" id="calib-panel" style="display: none;">
+                    <div class="calib-panel" id="calib-panel">
                         <div class="calib-status-row">
                             <span class="calib-phase-pill" id="calib-phase-pill">PHASE 1 / 4</span>
                             <span class="calib-state-pill" id="calib-state-pill">COUNTDOWN</span>
@@ -435,7 +860,7 @@
                             </div>
 
                             <div class="calib-gesture-preview" id="calib-gesture-preview">
-                                <span class="calib-gesture-icon" id="calib-gesture-icon">✋</span>
+                                <span class="gesture-icon-box" id="calib-gesture-icon"></span>
                                 <div class="calib-gesture-info">
                                     <h4 id="calib-gesture-title">RELAX</h4>
                                     <p id="calib-gesture-desc">Rest arm completely flat and relaxed</p>
@@ -449,75 +874,59 @@
                                 <span id="calib-progress-pct">0%</span>
                             </div>
                             <div class="calib-progress-track">
-                                <div class="calib-progress-fill" id="calib-progress-fill" style="width: 0%;"></div>
+                                <div class="calib-progress-fill" id="calib-progress-fill"></div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Calibration Complete Results -->
-                    <div class="calib-complete-panel" id="calib-complete-panel" style="display: none;">
+                    <div class="calib-complete-panel" id="calib-complete-panel">
                         <div class="calib-success-banner">
                             <span class="check-icon">✓</span>
                             <div>
-                                <h4>CALIBRATION COMPLETE</h4>
+                                <h4>Calibration Complete</h4>
                                 <p id="calib-complete-msg">Custom arm weights successfully trained and exported!</p>
                             </div>
                             <span class="calib-acc-badge" id="calib-acc-badge">98.5% ACCURACY</span>
                         </div>
                         <div class="calib-confusion-preview">
-                            <span class="confusion-title">EVALUATION CONFUSION MATRIX (TEST SET)</span>
+                            <span class="confusion-title">Evaluation Confusion Matrix (Test Set)</span>
                             <div class="confusion-grid" id="calib-confusion-grid"></div>
                         </div>
                     </div>
                 </div>
 
                 <div class="modal-divider">
-                    <span>OPTION B • MANUAL TERMINAL CLI (COM PORT)</span>
+                    <span>Option B • Terminal CLI (COM Port)</span>
                 </div>
 
                 <div class="modal-step">
                     <div class="step-num">1</div>
                     <div class="step-content">
-                        <strong>Attach Electrodes to Your Forearm:</strong>
-                        <p>Place the Red and Blue electrode pads on your forearm muscle belly (flexor carpi radialis), and the Black reference pad on your elbow bone.</p>
+                        <strong>Attach Forearm Electrodes</strong>
+                        <p>Place Red/Blue electrodes along the forearm flexor muscle belly, and the Black reference pad over the elbow bone.</p>
                     </div>
                 </div>
 
                 <div class="modal-step">
                     <div class="step-num">2</div>
                     <div class="step-content">
-                        <strong>Run the Guided Training Tool:</strong>
-                        <p>Open a terminal and run the training suite with your serial port (e.g. <code>COM3</code>):</p>
+                        <strong>Run Training Script</strong>
+                        <p>Execute the calibration tool with your Pico W / Arduino serial port:</p>
                         <div class="code-box">
                             <code id="train-cmd-text">python ml/train_my_arm.py --port COM3 --duration 6</code>
-                            <button class="btn-copy" id="btn-copy-train-cmd">COPY</button>
+                            <button class="btn-copy" id="btn-copy-train-cmd">Copy</button>
                         </div>
-                    </div>
-                </div>
-
-                <div class="modal-step">
-                    <div class="step-num">3</div>
-                    <div class="step-content">
-                        <strong>Follow the Countdown:</strong>
-                        <p>The tool counts down 3-2-1 and records 6 seconds for each gesture (Relax, Tight Fist, Open Hand, Pinch). It automatically trains the neural net and exports <code>models/emg_mlp_weights.json</code>.</p>
-                    </div>
-                </div>
-
-                <div class="modal-step">
-                    <div class="step-num">4</div>
-                    <div class="step-content">
-                        <strong>Live Native C++ Execution:</strong>
-                        <p>The C++ engine immediately loads your personalized weights and commands your ESP32 servo with sub-millisecond latency!</p>
                     </div>
                 </div>
             </div>
 
             <div class="modal-footer">
-                <button class="btn-primary" id="btn-close-modal-done">GOT IT, LET'S CONTROL!</button>
+                <button class="btn-primary" id="btn-close-modal-done">Done</button>
             </div>
         </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
     <script src="app.js"></script>
 </body>
 </html>

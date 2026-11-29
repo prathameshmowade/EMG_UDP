@@ -163,17 +163,43 @@ bool SerialEMGReader::parseSample(const std::string& str, double& out_val) {
     try {
         double raw = std::stod(str);
 
-        // Normalize if it appears to be raw ADC integer (e.g. 10-bit 0..1023 from Arduino)
-        if (raw >= 0.0 && raw <= 1024.0) {
-            out_val = (raw - 512.0) / 512.0; // Center at 0.0, scale to [-1.0, 1.0]
-        } else if (raw >= 0.0 && raw <= 4096.0) {
-            // 12-bit ADC (e.g. RP2040 C++/Arduino, ESP32)
-            out_val = (raw - 2048.0) / 2048.0;
-        } else if (raw >= 0.0 && raw <= 65536.0) {
-            // 16-bit ADC integer (Raspberry Pi Pico MicroPython read_u16())
-            out_val = (raw - 32768.0) / 32768.0;
-        } else {
-            out_val = raw; // Assume already normalized / scaled float
+        // Auto-latch ADC resolution once higher values are seen
+        if (adc_res_ == ADCResolution::AUTO) {
+            if (raw > 4096.0) {
+                adc_res_ = ADCResolution::BIT_16;
+            } else if (raw > 1024.0) {
+                adc_res_ = ADCResolution::BIT_12;
+            }
+        }
+
+        switch (adc_res_) {
+            case ADCResolution::BIT_16:
+                out_val = (raw - 32768.0) / 32768.0;
+                break;
+            case ADCResolution::BIT_12:
+                out_val = (raw - 2048.0) / 2048.0;
+                break;
+            case ADCResolution::BIT_10:
+                out_val = (raw - 512.0) / 512.0;
+                break;
+            case ADCResolution::FLOAT:
+                out_val = raw;
+                break;
+            case ADCResolution::AUTO:
+            default:
+                if (raw >= 0.0 && raw <= 1024.0) {
+                    out_val = (raw - 512.0) / 512.0;
+                } else if (raw > 1024.0 && raw <= 4096.0) {
+                    adc_res_ = ADCResolution::BIT_12;
+                    out_val = (raw - 2048.0) / 2048.0;
+                } else if (raw > 4096.0 && raw <= 65536.0) {
+                    adc_res_ = ADCResolution::BIT_16;
+                    out_val = (raw - 32768.0) / 32768.0;
+                } else {
+                    adc_res_ = ADCResolution::FLOAT;
+                    out_val = raw;
+                }
+                break;
         }
         return true;
     } catch (...) {

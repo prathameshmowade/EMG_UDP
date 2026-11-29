@@ -28,6 +28,12 @@ public:
     double sampleRateHz() const override;
     void shutdown() override;
 
+    /// ADC Resolution Mode
+    enum class ADCResolution { AUTO, BIT_10, BIT_12, BIT_16, FLOAT };
+
+    void setADCResolution(ADCResolution res) { adc_res_ = res; }
+    ADCResolution getADCResolution() const { return adc_res_; }
+
     /// List active COM ports detected on the system.
     static std::vector<std::string> listAvailablePorts();
 
@@ -37,6 +43,7 @@ private:
     double      sample_rate_hz_;
     size_t      batch_size_;
     bool        connected_;
+    ADCResolution adc_res_ = ADCResolution::AUTO;
 
 #ifdef _WIN32
     HANDLE      handle_;
